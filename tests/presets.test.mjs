@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {makePreset, presetFilename, presetJSON, validatePresetList} from '../js/ui/presets.js';
+const config=JSON.parse(readFileSync(new URL('../config/defaults.json',import.meta.url),'utf8'));
+const keys=Object.keys(config.defaults);
+const entries=validatePresetList(config.presets,keys);
+assert.equal(entries.length,3);
+assert.deepEqual(entries.map(x=>x.name),['Two-band counterexample','Identical drifts','Two dividend rates']);
+assert.throws(()=>validatePresetList([...entries,{...entries[0]}],keys),/Duplicate preset/);
+assert.throws(()=>validatePresetList([{name:'Invalid'}],keys),/finite sigma/);
+const made=makePreset('My new experiment',config.defaults);
+assert.equal(made.name,'My new experiment');
+assert.equal(makePreset('preset-name',config.defaults,'preset-description').description,'preset-description');
+assert.equal(made.sigma,1);
+assert.deepEqual(JSON.parse(presetJSON(made)),made);
+assert.throws(()=>makePreset(' ',config.defaults),/name is required/);
+assert.equal(presetFilename('Birth & merge / regime 2'),'preset-birth-merge-regime-2.json');
+console.log('PASS: named JSON presets, validation, copyable entry format and filenames');

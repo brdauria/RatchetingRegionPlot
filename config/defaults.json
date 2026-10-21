@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "description": "Two-regime Brownian dividend ratcheting plotter",
+  "defaults": {
+    "sigma": 1,
+    "r": 0.0064,
+    "mu1": 1.76,
+    "mu2": 6.08,
+    "q1": 0.048,
+    "q2": 0.00368,
+    "cmin": 0,
+    "cmax": 2.88,
+    "dc": 0.04,
+    "dx": 0.2,
+    "xmax": 120
+  },
+  "presets": [
+    {
+      "name": "Two-band counterexample",
+      "description": "Normalized equal-volatility example",
+      "sigma": 1,
+      "r": 0.0064,
+      "mu1": 1.76,
+      "mu2": 6.08,
+      "q1": 0.048,
+      "q2": 0.00368,
+      "cmin": 0,
+      "cmax": 2.88,
+      "dc": 0.04,
+      "dx": 0.2,
+      "xmax": 120
+    },
+    {
+      "name": "Identical drifts",
+      "description": "Regime-symmetric test",
+      "sigma": 1,
+      "r": 0.05,
+      "mu1": 2,
+      "mu2": 2,
+      "q1": 0.12,
+      "q2": 0.09,
+      "cmin": 0,
+      "cmax": 2,
+      "dc": 0.04,
+      "dx": 0.15,
+      "xmax": 50
+    },
+    {
+      "name": "Two dividend rates",
+      "description": "Paper counterexample with S = {2.08, 2.88}",
+      "sigma": 1,
+      "r": 0.0064,
+      "mu1": 1.76,
+      "mu2": 6.08,
+      "q1": 0.048,
+      "q2": 0.00368,
+      "cmin": 2.08,
+      "cmax": 2.88,
+      "dc": 0.8,
+      "dx": 0.06,
+      "xmax": 100
+    }
+  ],
+  "sweep": {
+    "parameter": "q2",
+    "from": 0.0027,
+    "to": 0.0054,
+    "samples": 13,
+    "regime": 2
+  },
+  "view": {
+    "maxX": 30
+  },
+  "computation": {
+    "autoUpdate": {
+      "enabled": false,
+      "debounceMs": 500
+    },
+    "limits": {
+      "maxSpatialSteps": 1800,
+      "maxRateSteps": 300,
+      "maxGridCells": 250000,
+      "maxSweepWork": 1800000,
+      "maxSweepSamples": 31
+    },
+    "persistence": {
+      "enabled": true,
+      "storage": "session"
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "cdn": "https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js",
+  "settings": {
+    "tex": {
+      "inlineMath": {
+        "[+]": [
+          [
+            "$",
+            "$"
+          ]
+        ]
+      },
+      "packages": {
+        "[+]": [
+          "ams"
+        ]
+      }
+    },
+    "options": {
+      "skipHtmlTags": [
+        "script",
+        "noscript",
+        "style",
+        "textarea",
+        "pre",
+        "code"
+      ]
+    }
+  }
+}

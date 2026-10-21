@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createDraftStorage,validatePersistenceConfig,DRAFT_KEY} from '../js/ui/persistence.js';
+const config=JSON.parse(readFileSync(new URL('../config/defaults.json',import.meta.url),'utf8'));
+assert.deepEqual(config.computation.persistence,{enabled:true,storage:'session'});
+assert.throws(()=>validatePersistenceConfig({enabled:true,storage:'memory'}),/persistence/);
+const dict=new Map();
+const sessionStorage={setItem:(key,value)=>dict.set(key,value),getItem:key=>dict.get(key)};
+const localStorage={setItem:()=>{throw Error('blocked')},getItem:()=>{throw Error('blocked')}};
+const environment={sessionStorage,localStorage};
+const store=createDraftStorage(config.computation.persistence,environment);
+const draft={version:1,parameters:{mu1:'',dc:'0.04'},sweep:{sweepLo:'0.001'},autoUpdate:true,viewX:'30'};
+assert.equal(store.save(draft),true);
+assert.equal(dict.has(DRAFT_KEY),true);
+assert.deepEqual(store.load(),draft);
+assert.deepEqual(createDraftStorage({enabled:false,storage:'session'},environment).load(),null);
+assert.equal(createDraftStorage({enabled:true,storage:'local'},environment).save(draft),false);
+console.log('PASS: persisted input drafts, invalid intermediate values, disabled and blocked storage');
