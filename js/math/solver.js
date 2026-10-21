@@ -1,21 +1,26 @@
 /* Coupled two-regime ratcheting HJB solver.
-   States: i=1,2.  Common sigma>0 and r.  At c_k, V_k=max over irreversible increases.
+   States: i=1,2. Regime-dependent sigma_i>0 and r_i>0.
+   At c_k, V_k=max over irreversible increases.
    M-matrix exponential-fitted discretization, solved by Howard policy iteration.
    No external dependencies; runs in a browser Worker and under Node for tests.
 */
 import {checkGridLimits} from './limits.js';
+import {validateModelParameters} from './parameters.js';
 'use strict';
 function determinant(lambda, p) {
-  const a=0.5*p.sigma*p.sigma, b1=p.mu1-p.cmax, b2=p.mu2-p.cmax;
-  return (a*lambda*lambda+b1*lambda-p.r-p.q1)*(a*lambda*lambda+b2*lambda-p.r-p.q2)-p.q1*p.q2;
+  const a1=0.5*p.sigma1*p.sigma1, a2=0.5*p.sigma2*p.sigma2;
+  const b1=p.mu1-p.cmax, b2=p.mu2-p.cmax;
+  return (a1*lambda*lambda+b1*lambda-p.r1-p.q1)*(a2*lambda*lambda+b2*lambda-p.r2-p.q2)-p.q1*p.q2;
 }
 function negRootMagnitude(mu,c,beta,sigma) {
   const b=mu-c, sig2=sigma*sigma;
-  return (b+Math.sqrt(b*b+2*sig2*beta))/sig2;
+  const root=Math.sqrt(b*b+2*sig2*beta);
+  return b>=0 ? (b+root)/sig2 : 2*beta/(root-b);
 }
 function fixedRate(p) {
-  const g1=negRootMagnitude(p.mu1,p.cmax,p.r+p.q1,p.sigma);
-  const g2=negRootMagnitude(p.mu2,p.cmax,p.r+p.q2,p.sigma);
+  p=validateModelParameters(p);
+  const g1=negRootMagnitude(p.mu1,p.cmax,p.r1+p.q1,p.sigma1);
+  const g2=negRootMagnitude(p.mu2,p.cmax,p.r2+p.q2,p.sigma2);
   function bisect(lo,hi,signAtLo) {
     for(let k=0;k<78;k++) {
       const mid=0.5*(lo+hi), dm=determinant(mid,p);
@@ -29,20 +34,27 @@ function fixedRate(p) {
   while(determinant(far,p)<=0) far=far*2-1;
   const fast=bisect(far,-Math.max(g1,g2),true);
   function eigen(lambda) {
-    const d1=0.5*p.sigma*p.sigma*lambda*lambda+(p.mu1-p.cmax)*lambda-p.r-p.q1;
-    const v1=p.q1,v2=-d1;
+    const d1=0.5*p.sigma1*p.sigma1*lambda*lambda+(p.mu1-p.cmax)*lambda-p.r1-p.q1;
+    const d2=0.5*p.sigma2*p.sigma2*lambda*lambda+(p.mu2-p.cmax)*lambda-p.r2-p.q2;
+    // Either row gives a null vector. Use the larger one to avoid cancellation.
+    const [v1,v2]=Math.max(p.q1,Math.abs(d1))>=Math.max(p.q2,Math.abs(d2))
+      ? [p.q1,-d1] : [-d2,p.q2];
     const scale=Math.max(Math.abs(v1),Math.abs(v2));
     return [v1/scale,v2/scale];
   }
   const vs=eigen(slow),vf=eigen(fast);
   const det=vs[0]*vf[1]-vf[0]*vs[1];
   if(Math.abs(det)<1e-12) throw Error('Ill-conditioned fixed-rate eigenvectors; try slightly different parameters.');
-  const lim=p.cmax/p.r;
-  const A=(-lim*vf[1]+lim*vf[0])/det;
-  const B=(-lim*vs[0]+lim*vs[1])/det;
+  // cmax (R-Q)^(-1) 1, as in the paper's equations (3.9)-(3.16).
+  // Expanded determinant avoids subtracting q1*q2 from nearly equal products.
+  const delta=p.r1*p.r2+p.r1*p.q2+p.r2*p.q1;
+  const lim=[p.cmax*(p.r2+p.q1+p.q2)/delta,
+    p.cmax*(p.r1+p.q1+p.q2)/delta];
+  const A=(-lim[0]*vf[1]+lim[1]*vf[0])/det;
+  const B=(-lim[1]*vs[0]+lim[0]*vs[1])/det;
   return {
     roots:[slow,fast],
-    value(x,i) {return lim+A*vs[i]*Math.exp(slow*x)+B*vf[i]*Math.exp(fast*x);},
+    value(x,i) {return A*vs[i]*Math.expm1(slow*x)+B*vf[i]*Math.expm1(fast*x);},
     slope(x,i) {return A*vs[i]*slow*Math.exp(slow*x)+B*vf[i]*fast*Math.exp(fast*x);},
     limit:lim
   };
@@ -74,7 +86,10 @@ function bands(binary,dx,minCells=2) {
   return out;
 }
 function solve(p, notify, limits) {
-  if(!(p.sigma>0 && Number.isFinite(p.sigma))) throw Error('Require finite volatility sigma > 0.');
+  p=validateModelParameters(p);
+  for(const key of ['cmin','dx','dc','xmax'])
+    if(!Number.isFinite(p[key]))throw Error(`Require finite ${key}.`);
+  if(p.cmin<0)throw Error('Require cmin ≥ 0.');
   const {nX,nC}=checkGridLimits(p,limits);
   const dx=p.xmax/nX,dc=(p.cmax-p.cmin)/nC, n=nX-1;
   const top=fixedRate(p);
@@ -87,9 +102,9 @@ function solve(p, notify, limits) {
   let previousMask1=null,previousMask2=null;
   for(let k=nC-1;k>=0;k--) {
     const c=p.cmin+k*dc;
-    const [l1,h1]=stencil(p.mu1-c,dx,p.sigma);
-    const [l2,h2]=stencil(p.mu2-c,dx,p.sigma);
-    const d1=l1+h1+p.r+p.q1, d2=l2+h2+p.r+p.q2;
+    const [l1,h1]=stencil(p.mu1-c,dx,p.sigma1);
+    const [l2,h2]=stencil(p.mu2-c,dx,p.sigma2);
+    const d1=l1+h1+p.r1+p.q1, d2=l2+h2+p.r2+p.q2;
     const f1=new Float64Array(nX+1), f2=new Float64Array(nX+1);
     for(let j=1;j<nX;j++) {
       f1[j]=l1*g1[j-1]+h1*g1[j+1]+p.q1*g2[j]-d1*g1[j]+c;

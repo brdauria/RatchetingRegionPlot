@@ -9,7 +9,15 @@ assert.match(html, /js\/ui\/mathjax-loader\.js/);
 assert.match(mathjax.cdn, /mathjax@4\/tex-chtml\.js/);
 assert.match(html, /\\max\\!/);
 assert.match(html, /\\mathcal C_i\^k/);
-assert.ok(config.defaults.sigma === 1);
+assert.ok(config.defaults.sigma1 === 1 && config.defaults.sigma2 === 1);
+for(const id of ['sigma1','sigma2','r1','r2']) {
+  assert.equal((html.match(new RegExp(`id="${id}"`,'g'))||[]).length,1);
+  assert.equal(typeof config.defaults[id],'number');
+}
+assert.doesNotMatch(html,/id="(?:sigma|r)"|Common volatility|Both regimes share/);
+assert.ok(html.includes('\\sigma_{Z_t}'));
+assert.ok(html.includes('\\sigma_i^2'));
+assert.ok(html.includes('-(r_i+q_{ij})'));
 for (const path of ['css/styles.css','js/math/solver.js','js/math/worker.js','js/ui/app.js']) {
   assert.ok(existsSync(new URL(path,base)),`${path} missing`);
 }

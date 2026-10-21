@@ -18,7 +18,7 @@
   <div class="shell">
     <aside class="sidebar">
       <div class="sidebar-top"><h2>Parameters</h2></div>
-      <div class="model-assumptions"><span class="text-pill">\(\sigma_1=\sigma_2=\sigma\)</span><span class="text-pill">\(r_1=r_2=r\)</span></div>
+      <div class="model-assumptions"><span class="text-pill">\(\sigma_1,\sigma_2>0\)</span><span class="text-pill">\(r_1,r_2>0\)</span></div>
       <section class="preset-section" aria-labelledby="presetTitle">
         <div class="preset-heading">
           <h3 id="presetTitle">Presets</h3>
@@ -37,8 +37,10 @@
       </section>
       <p class="group-title">Environment</p>
       <div class="fields two">
-        <label>Common volatility <span class="parameter-symbol">\(\sigma\)</span><input id="sigma" type="number" min="0.000001" step="0.1" value="1" /></label>
-        <label>Discount rate <span class="parameter-symbol">\(r\)</span><input id="r" type="number" min="0" step="0.0001" value="0.0064" /></label>
+        <label>Volatility <span class="parameter-symbol">\(\sigma_1\)</span><input id="sigma1" type="number" min="0.000001" step="0.1" value="1" /></label>
+        <label>Volatility <span class="parameter-symbol">\(\sigma_2\)</span><input id="sigma2" type="number" min="0.000001" step="0.1" value="1" /></label>
+        <label>Discount rate <span class="parameter-symbol">\(r_1\)</span><input id="r1" type="number" min="0.000001" step="0.0001" value="0.0064" /></label>
+        <label>Discount rate <span class="parameter-symbol">\(r_2\)</span><input id="r2" type="number" min="0.000001" step="0.0001" value="0.0064" /></label>
         <label>Drift <span class="parameter-symbol">\(\mu_1\)</span><input id="mu1" type="number" step="0.1" value="1.76" /></label>
         <label>Drift <span class="parameter-symbol">\(\mu_2\)</span><input id="mu2" type="number" step="0.1" value="6.08" /></label>
         <label>Switch rate <span class="parameter-symbol">\(q_{12}\)</span><input id="q1" type="number" min="0" step="0.001" value="0.048" /></label>
@@ -70,17 +72,26 @@
         <button type="button" class="tab" data-tab="about">Method</button>
       </div>
       <div class="model-ribbon" aria-label="Surplus dynamics">
-        <span class="model-ribbon-equation">\(\mathrm{d}X_t=(\mu_{Z_t}-C_t)\,\mathrm{d}t+\sigma\,\mathrm{d}W_t\)</span>
+        <span class="model-ribbon-equation">\(\mathrm{d}X_t=(\mu_{Z_t}-C_t)\,\mathrm{d}t+\sigma_{Z_t}\,\mathrm{d}W_t\)</span>
         <span class="model-ribbon-condition">\(\underline c\le C_t\le\bar c\), nondecreasing</span>
       </div>
       <div class="notice" id="status" role="status">Loading parameters…</div>
+      <div id="overlapControls" class="plot-view-controls">
+        <label class="inline-check"><input type="checkbox" id="overlapRegimes" /> Overlap Regime 1 and Regime 2</label>
+        <span id="overlapNote" hidden>Regime 2 is drawn on top with 40% transparency.</span>
+      </div>
       <section id="tab-regions" class="tab-panel active">
         <div class="section-row"><div><h2>Action and continuation regions</h2><p>Surplus \(x\) and current dividend rate \(c\).</p></div>
-          <div class="legend"><span><i class="swatch blue"></i>Continuation</span><span><i class="swatch orange"></i>Action</span><label class="viewport-label">View x ≤ <select id="viewX"><option value="15">15</option><option value="30" selected>30</option><option value="60">60</option><option value="full">Full domain</option></select></label></div>
+          <div class="legend"><span id="continuationLegend"><i class="swatch blue"></i>Continuation</span><span id="actionLegend"><i class="swatch orange"></i>Action</span><label class="viewport-label">View x ≤ <select id="viewX"><option value="15">15</option><option value="30" selected>30</option><option value="60">60</option><option value="full">Full domain</option></select></label></div>
         </div>
-        <div class="plots">
+        <div class="plots" id="regionSeparate">
           <div class="plot-panel"><div class="plot-head"><h3>Regime 1</h3><span id="bandCount1">—</span></div><canvas id="map1" aria-label="Regime 1 action continuation map" role="img"></canvas></div>
           <div class="plot-panel"><div class="plot-head"><h3>Regime 2</h3><span id="bandCount2">—</span></div><canvas id="map2" aria-label="Regime 2 action continuation map" role="img"></canvas></div>
+        </div>
+        <div class="plot-panel" id="regionOverlayPanel" hidden>
+          <div class="plot-head"><h3>Regime 1 + Regime 2</h3><span>Regime 1 below · Regime 2 above</span></div>
+          <canvas id="mapOverlay" aria-label="Overlapping action and continuation maps; Regime 2 is 40 percent transparent" role="img"></canvas>
+          <div id="regionOverlayLegend" class="legend overlay-legend" aria-label="Combined region colors"></div>
         </div>
         <div class="info-strip"><div><strong id="metricGrid">—</strong><span>Rate × surplus grid</span></div><div><strong id="metricBands">—</strong><span>Max. continuation bands (R1 / R2)</span></div><div><strong id="metricResidual">—</strong><span>Max. discrete HJB residual</span></div></div>
         <div class="actions"><button type="button" class="small-btn" id="pinBtn">Pin current solution</button><label class="inline-check"><input type="checkbox" id="showReference" checked /> Show pinned boundaries</label><button type="button" class="small-btn" id="downloadImage">Export plots as PNG</button><button type="button" class="small-btn" id="downloadBands">Export bands CSV</button><button type="button" class="small-btn" id="downloadGrid">Export full grid CSV</button></div>
@@ -89,8 +100,14 @@
       <section id="tab-slice" class="tab-panel">
         <div class="section-row"><div><h2>Value of retaining the current rate</h2><p>Normalized discrete gap: \((V_i^k-V_i^{k+1})/(c_{k+1}-c_k)\).</p></div></div>
         <div class="rate-control"><label for="sliceSlider">Current dividend rate <strong id="sliceLabel">—</strong></label><input id="sliceSlider" type="range" min="0" max="10" value="0" step="1" /><div class="range-ends"><span id="sliceMin">—</span><span id="sliceMax">—</span></div></div>
-        <div class="plots"><div class="plot-panel"><div class="plot-head"><h3>Regime 1</h3><span id="sliceCount1">—</span></div><canvas id="slice1" aria-label="Regime 1 normalized gap curve"></canvas><p id="sliceBands1" class="band-description"></p></div>
+        <div class="plots" id="sliceSeparate"><div class="plot-panel"><div class="plot-head"><h3>Regime 1</h3><span id="sliceCount1">—</span></div><canvas id="slice1" aria-label="Regime 1 normalized gap curve"></canvas><p id="sliceBands1" class="band-description"></p></div>
           <div class="plot-panel"><div class="plot-head"><h3>Regime 2</h3><span id="sliceCount2">—</span></div><canvas id="slice2" aria-label="Regime 2 normalized gap curve"></canvas><p id="sliceBands2" class="band-description"></p></div></div>
+        <div class="plot-panel" id="sliceOverlayPanel" hidden>
+          <div class="plot-head"><h3>Regime 1 + Regime 2</h3><span>Shared surplus and gap scales</span></div>
+          <canvas id="sliceOverlay" aria-label="Overlapping normalized gap curves for both regimes" role="img"></canvas>
+          <div class="legend overlay-legend"><span><i class="curve-key regime-one"></i>Regime 1</span><span><i class="curve-key regime-two"></i>Regime 2 · 40% transparent</span></div>
+          <p id="sliceOverlayBands1" class="band-description"></p><p id="sliceOverlayBands2" class="band-description"></p>
+        </div>
       </section>
       <section id="tab-sweep" class="tab-panel">
         <div class="section-row"><div><h2>Transition-rate sweep</h2><p>Continuation bands at each \(q_{21}\) and dividend rate \(c\).</p></div></div>
@@ -111,7 +128,8 @@
               Q=\begin{pmatrix}-q_{12}&q_{12}\\q_{21}&-q_{21}\end{pmatrix}.
             \]
           </div>
-          <p>Both regimes share the volatility \(\sigma>0\) and discount rate \(r>0\).
+          <p>Regime \(i\) has volatility \(\sigma_i>0\) and discount rate \(r_i>0\).
+            Dividends at time \(t\) are discounted by \(\exp(-\int_0^t r_{Z_s}\,\mathrm{d}s)\).
             The dividend rate is nondecreasing. Payments stop at ruin, \(\tau=\inf\{t\ge0:X_t\le0\}\).</p>
 
           <h3>Rate grid and switching regions</h3>
@@ -120,9 +138,9 @@
           <div class="math-panel featured-equation">
             \[
               \max\!\left\{
-                \frac{\sigma^2}{2}\,\partial_{xx}V_i^k
+                \frac{\sigma_i^2}{2}\,\partial_{xx}V_i^k
                 +(\mu_i-c_k)\,\partial_x V_i^k
-                -(r+q_{ij})V_i^k
+                -(r_i+q_{ij})V_i^k
                 +q_{ij}V_j^k+c_k,
                 \;V_i^{k+1}-V_i^k
               \right\}=0.
@@ -141,6 +159,13 @@
           <h3>Computation and accuracy</h3>
           <p>The fixed-rate solution at \(\bar c\) uses the two negative characteristic roots.
             Lower rates are solved in descending order by an exponentially fitted spatial discretization and block-tridiagonal policy iteration.</p>
+          <p>With \(R=\operatorname{diag}(r_1,r_2)\), the regime-specific limits are</p>
+          <div class="math-panel compact-equation">
+            \[
+              \lim_{x\to\infty}\begin{pmatrix}V_1^k(x)\\V_2^k(x)\end{pmatrix}
+              =\bar c\,(R-Q)^{-1}\begin{pmatrix}1\\1\end{pmatrix}.
+            \]
+          </div>
           <p>The spatial boundary conditions are</p>
           <div class="math-panel compact-equation">
             \[

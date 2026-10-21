@@ -1,10 +1,11 @@
 {
   "name": "ratcheting-region-plotter",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "Continuation and action regions for two-regime dividend ratcheting.",
   "scripts": {
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "build:standalone": "node build-standalone.mjs"
   }
 }

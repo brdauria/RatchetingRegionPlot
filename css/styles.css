@@ -232,6 +232,12 @@ a { color: var(--primary); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 15px; }
 .inline-check { display: inline-flex; align-items: center; gap: 7px; color: #687993; font-size: 11px; }
 .inline-check input { accent-color: var(--primary); }
+.plot-view-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 0 0 18px; padding: 11px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.plot-view-controls .inline-check { font-size: 12px; color: var(--ink); }
+.plot-view-controls > span { font-size: 11px; color: var(--muted); }
+.overlay-legend { padding: 8px 16px 16px; }
+.curve-key { display: inline-block; width: 22px; border-top: 3px solid #2267c6; }
+.curve-key.regime-two { border-top: 3px dashed #a7400b; opacity: .6; }
 .warning { background: #fff7e9; border: 1px solid #efd6ab; border-radius: 4px; color: #846334; padding: 10px 13px; font-size: 12px; }
 
 /* Single-rate and sweep views */

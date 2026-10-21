@@ -1,6 +1,6 @@
 import {model} from './state.js';
 import {$,format} from './utils.js';
-import {drawRegion} from './charts.js';
+import {drawRegion,drawRegionOverlay,overlapEnabled,OVERLAY_LEGEND} from './charts.js';
 
 function saveBlob(content,type,filename){const blob=content instanceof Blob?content:new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function downloadCSV(which){
@@ -16,6 +16,26 @@ function downloadCSV(which){
   saveBlob(lines.join('\n'),'text/csv',which==='bands'?'ratcheting_bands.csv':'ratcheting_grid.csv');
 }
 function exportImages(){if(!model.solution)return;
+  if(overlapEnabled()){
+    drawRegionOverlay();
+    const source=$('mapOverlay'),cv=document.createElement('canvas');
+    const cssWidth=Math.max(230,Math.round(source.getBoundingClientRect().width)),ratio=source.width/cssWidth;
+    const columns=cssWidth>=620?2:1;
+    cv.width=source.width;cv.height=source.height+(80+Math.ceil(4/columns)*22)*ratio;
+    const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.scale(ratio,ratio);ctx.fillStyle='#294261';ctx.font='16px Arial';
+    ctx.fillText('Regime 1 + Regime 2',20,25);
+    ctx.font='12px Arial';ctx.fillText('Regime 2 on top, 40% transparent',20,45);
+    const chartHeight=source.height/ratio;
+    ctx.drawImage(source,0,55,source.width/ratio,chartHeight);
+    OVERLAY_LEGEND.forEach(({color,label},index)=>{
+      const x=20+(index%columns)*(cssWidth/columns),y=chartHeight+78+Math.floor(index/columns)*22;
+      ctx.fillStyle=color;ctx.fillRect(x,y-10,12,10);
+      ctx.fillStyle='#42566f';ctx.fillText(label,x+18,y);
+    });
+    cv.toBlob(blob=>saveBlob(blob,'image/png','ratcheting_regions_overlaid.png'),'image/png');
+    return;
+  }
   drawRegion('map1',1);drawRegion('map2',2);
   const a=$('map1'),b=$('map2');const gap=20,dpr=1;
   const cv=document.createElement('canvas');cv.width=a.width+b.width+gap;cv.height=Math.max(a.height,b.height)+40;

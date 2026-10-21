@@ -1,4 +1,5 @@
 import {$} from './utils.js';
+import {expandRegimeParameters} from '../math/parameters.js';
 
 /** The presets in config/defaults.json form an ordered array of named records. */
 export function validatePresetList(items, keys) {
@@ -10,10 +11,11 @@ export function validatePresetList(items, keys) {
     if (!name) throw new Error(`Preset ${index+1} has no name.`);
     if (found.has(name)) throw new Error(`Duplicate preset name: ${name}`);
     found.add(name);
+    const preset=expandRegimeParameters(item);
     for (const key of keys) {
-      if (typeof item[key]!=='number' || !Number.isFinite(item[key])) throw new Error(`Preset "${name}" has no finite ${key}.`);
+      if (typeof preset[key]!=='number' || !Number.isFinite(preset[key])) throw new Error(`Preset "${name}" has no finite ${key}.`);
     }
-    return item;
+    return preset;
   });
 }
 
@@ -23,8 +25,8 @@ export function makePreset(name,parameters,description) {
   if (!trimmed) throw new Error('Preset name is required.');
   if (trimmed.length>80) throw new Error('Preset names may have at most 80 characters.');
   return description===undefined
-    ? {name:trimmed,...parameters}
-    : {name:trimmed,description:String(description),...parameters};
+    ? {name:trimmed,...expandRegimeParameters(parameters)}
+    : {name:trimmed,description:String(description),...expandRegimeParameters(parameters)};
 }
 
 export function presetJSON(entry) {return JSON.stringify(entry,null,2);}
