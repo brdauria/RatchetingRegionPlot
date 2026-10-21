@@ -35,6 +35,23 @@
       "xmax": 120
     },
     {
+      "name": "Blue island",
+      "description": "A continuation region with island shape",
+      "sigma1": 2.6,
+      "sigma2": 1.2,
+      "r1": 0.04,
+      "r2": 0.04,
+      "mu1": 11,
+      "mu2": 38,
+      "q1": 0.3,
+      "q2": 0.023,
+      "cmin": 0,
+      "cmax": 14,
+      "dc": 0.05,
+      "dx": 0.2,
+      "xmax": 10
+    },
+    {
       "name": "Identical drifts",
       "description": "Regime-symmetric test",
       "sigma1": 1,
