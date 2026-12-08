@@ -4,8 +4,9 @@ import {makePreset, presetFilename, presetJSON, validatePresetList} from '../js/
 const config=JSON.parse(readFileSync(new URL('../config/defaults.json',import.meta.url),'utf8'));
 const keys=Object.keys(config.defaults);
 const entries=validatePresetList(config.presets,keys);
-assert.equal(entries.length,4);
-assert.deepEqual(entries.map(x=>x.name),['Two-band counterexample','Identical drifts','Two dividend rates','Unequal volatility and discount']);
+assert.equal(entries.length,config.presets.length);
+for(const name of ['Two-band counterexample','Identical drifts','Two dividend rates','Unequal volatility and discount'])
+  assert.ok(entries.some(preset=>preset.name===name),`Missing preset: ${name}`);
 assert.throws(()=>validatePresetList([...entries,{...entries[0]}],keys),/Duplicate preset/);
 assert.throws(()=>validatePresetList([{name:'Invalid'}],keys),/finite sigma/);
 const made=makePreset('My new experiment',config.defaults);

@@ -10,9 +10,11 @@ const limits=validateLimits(config.computation.limits);
 const p={...config.defaults};
 const {nX,nC}=checkGridLimits(p,limits);
 assert.ok(nX*nC<=limits.maxGridCells);
-assert.throws(()=>checkGridLimits({...p,dx:.02},limits),/configured browser limits/);
-const looser={...limits,maxSpatialSteps:8000,maxGridCells:800000};
-assert.ok(checkGridLimits({...p,dx:.02},looser).nX>limits.maxSpatialSteps);
+const fine={...p,dx:p.xmax/(limits.maxSpatialSteps+10)};
+assert.throws(()=>checkGridLimits(fine,limits),/configured browser limits/);
+const looser={...limits,maxSpatialSteps:limits.maxSpatialSteps+20,
+  maxGridCells:Math.max(limits.maxGridCells,(limits.maxSpatialSteps+20)*nC)};
+assert.ok(checkGridLimits(fine,looser).nX>limits.maxSpatialSteps);
 const smallGrid={...p,dc:2.88,dx:.25,xmax:10};
 assert.ok(solve(smallGrid,undefined,limits).worstResidual<1e-7);
 assert.throws(()=>solve(smallGrid,undefined,{...limits,maxSpatialSteps:10}),/configured browser limits/);

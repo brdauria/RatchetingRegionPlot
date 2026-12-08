@@ -7,7 +7,7 @@ import {$,format} from './utils.js';
 import {loadConfig} from './config.js';
 import {setupPresets} from './presets.js';
 import {createDraftStorage} from './persistence.js';
-import {drawAll,drawRateSlices,drawSweep} from './charts.js';
+import {drawAll,drawSweep} from './charts.js';
 import {saveBlob,downloadCSV,exportImages} from './exports.js';
 
 'use strict';
@@ -25,7 +25,8 @@ function persistNow() {
   if(!draftStore)return;
   const parameters=Object.fromEntries(names.map(name=>[name,$(name).value]));
   const sweep=Object.fromEntries(['sweepLo','sweepHi','sweepN','sweepRegime'].map(name=>[name,$(name).value]));
-  draftStore.save({version:1,parameters,sweep,autoUpdate:autoEnabled(),viewX:$('viewX').value,overlapRegimes:$('overlapRegimes').checked});
+  draftStore.save({version:1,parameters,sweep,autoUpdate:autoEnabled(),viewX:$('viewX').value,
+    curvatureRange:{from:$('curvatureFromX').value,to:$('curvatureToX').value},overlapRegimes:$('overlapRegimes').checked});
 }
 function parameterChanged(){
   persistNow();
@@ -58,26 +59,29 @@ function runLocally(kind, p, extra, id, signature, note='') {
     setTimeout(()=>{
       if(id!==jobId) return;
       try {
-        const result=solve(p,undefined,computationLimits());
+        const result=solve(p,undefined,computationLimits(),{compact:true});
         if(id===jobId) finish(kind,result,signature);
       } catch(error) { if(id===jobId) fail(error.message || String(error)); }
       finally { if(id===jobId) {setBusy(false);activeSignature=null;activeKind=null;} }
     },35);
     return;
   }
-  let m=0;
+  let m=0,unverifiedTails=0;
   const rows=[];
+  const limits=computationLimits();
+  const sweepLimits={...limits,maxGridCells:Math.min(limits.maxGridCells,Math.floor(limits.maxSweepWork/extra.n))};
   function nextSweepSample() {
     if(id!==jobId) return;
     try {
       const q2=extra.lo+(extra.hi-extra.lo)*m/(extra.n-1);
-      const s=solve({...p,q2},undefined,computationLimits());
+      const s=solve({...p,q2},undefined,sweepLimits,{compact:true});
+      if(s.tailCertifiedAt===null)unverifiedTails++;
       rows.push({q2,c:s.levels.map(l=>l.c),counts1:s.levels.map(l=>l.b1.length),counts2:s.levels.map(l=>l.b2.length)});
       m++;
       $('progressFill').style.width=Math.round(m/extra.n*100)+'%';
       $('progressText').textContent=`${m} / ${extra.n} parameter samples`;
       if(m<extra.n) setTimeout(nextSweepSample,0);
-      else {finish(kind,{rows,params:p,lo:extra.lo,hi:extra.hi,n:extra.n},signature);setBusy(false);activeSignature=null;activeKind=null;}
+      else {finish(kind,{rows,params:p,lo:extra.lo,hi:extra.hi,n:extra.n,unverifiedTails},signature);setBusy(false);activeSignature=null;activeKind=null;}
     }catch(error){fail(error.message || String(error));setBusy(false);activeSignature=null;activeKind=null;}
   }
   setTimeout(nextSweepSample,35);
@@ -149,21 +153,33 @@ function finish(kind,result,signature){
     lastSolvedKey=signature;
     model.solution=result;
     const s=result;
-    $('metricGrid').textContent=`${s.nC+1} × ${s.nX+1}`;
+    $('metricGrid').textContent=`${s.nC} × ${s.solveNX+1}`;
     $('metricBands').textContent=`${s.summary.maxBands1} / ${s.summary.maxBands2}`;
     $('metricResidual').textContent=s.worstResidual.toExponential(2);
     $('bandCount1').textContent=`max. ${s.summary.maxBands1} ${s.summary.maxBands1===1?'band':'bands'}`;
     $('bandCount2').textContent=`max. ${s.summary.maxBands2} ${s.summary.maxBands2===1?'band':'bands'}`;
-    $('sliceSlider').max=String(s.nC-1);$('sliceSlider').value=String(Math.round(s.nC*.72));
+    const level=String(Math.min(s.nC-1,Math.round(s.nC*.72)));
+    $('sliceSlider').max=String(s.nC-1);$('sliceSlider').value=level;
     $('sliceMin').textContent=format(s.params.cmin,4);$('sliceMax').textContent=format(s.params.cmax-s.dc,4);
-    let risk=s.levels.some(l=>l.b1.some(b=>b[1]>=s.xmax-4*s.dx)||l.b2.some(b=>b[1]>=s.xmax-4*s.dx));
-    const w=$('boundaryWarning');w.hidden=!risk;w.textContent='A continuation band reaches the right edge. Increase xₘₐₓ and recompute.';
-    renderStatus(`Computed ${s.nC} lower rate levels. Effective Δc=${format(s.dc,6)}, Δx=${format(s.dx,6)}; max residual ${s.worstResidual.toExponential(2)}.`, 'success');
+    $('curvatureSlider').max=String(s.nC);$('curvatureSlider').value=level;$('curvatureSlider').disabled=false;
+    $('curvatureMin').textContent=format(s.params.cmin,4);$('curvatureMax').textContent=format(s.params.cmax,4);
+    $('curvatureToX').placeholder=String(s.xmax);
+    const verified=Number.isFinite(s.tailCertifiedAt);
+    const warning=$('boundaryWarning');
+    warning.hidden=verified;
+    warning.textContent='The solver could not verify the right tail within the grid limits. Values may depend on where the solve stops. Try a coarser Δx or raise the grid limits.';
+    const extent=s.automaticExtension?` Internal grid extended to x=${format(s.solveMaxX,4)}.`:'';
+    const tail=verified?` Tail verified on this grid from x=${format(s.tailCertifiedAt,4)}.`:
+      ' Right tail unverified within grid limits.';
+    renderStatus(`Computed ${s.nC} lower rate levels. Effective Δc=${format(s.dc,6)}, Δx=${format(s.dx,6)}.${extent}${tail}`,
+      verified?'success':'warning');
     drawAll();
   } else {
     lastSweepKey=signature;
     model.sweepResult=result;$('sweepCSV').disabled=false;
-    renderStatus(`Sweep complete: ${result.rows.length} parameter samples.`, 'success');
+    const tailWarning=result.unverifiedTails?` Right tail unverified for ${result.unverifiedTails} samples.`:'';
+    renderStatus(`Sweep complete: ${result.rows.length} parameter samples.${tailWarning}`,
+      tailWarning?'warning':'success');
     drawSweep();
   }
 }
@@ -195,6 +211,9 @@ async function init(){
       if(typeof draft.overlapRegimes==='boolean')$('overlapRegimes').checked=draft.overlapRegimes;
       if(typeof draft.viewX==='string' && [...$('viewX').options].some(o=>o.value===draft.viewX))
         $('viewX').value=draft.viewX;
+      if(typeof draft.curvatureRange?.from==='string')$('curvatureFromX').value=draft.curvatureRange.from;
+      if(typeof draft.curvatureRange?.to==='string')$('curvatureToX').value=draft.curvatureRange.to;
+      else if(Number(draft.curvatureViewX)>0)$('curvatureToX').value=draft.curvatureViewX;
     }
   } catch(error) {renderStatus(error.message,'error'); return;}
   const query=new URLSearchParams(location.search);if(query.has('p')){try{let p=expandRegimeParameters(JSON.parse(decodeURIComponent(query.get('p'))));if(names.every(k=>Number.isFinite(p[k])))populate(p,{triggerAuto:false});}catch(e){}}
@@ -219,11 +238,26 @@ async function init(){
   $('runBtn').addEventListener('click',()=>runOnWorker('solve'));
   $('sweepBtn').addEventListener('click',()=>runOnWorker('sweep'));
   $('cancelBtn').addEventListener('click',()=>{autoDebounce?.cancel();abandonRunning();renderStatus('Calculation cancelled.');});
-  $('sliceSlider').addEventListener('input',()=>{if(model.solution){$('sliceLabel').textContent=format(model.solution.levels[Number($('sliceSlider').value)].c,5);drawRateSlices();}});
+  $('sliceSlider').addEventListener('input',()=>{
+    if(!model.solution)return;
+    $('curvatureSlider').value=$('sliceSlider').value;
+    drawAll();
+  });
+  $('curvatureSlider').addEventListener('input',()=>{
+    if(!model.solution)return;
+    $('sliceSlider').value=String(Math.min(Number($('curvatureSlider').value),model.solution.nC-1));
+    drawAll();
+  });
   $('pinBtn').addEventListener('click',()=>{if(model.solution){model.pinned=model.solution;$('showReference').checked=true;drawAll();renderStatus('Current solution pinned.','success');}});
   $('showReference').addEventListener('change',drawAll);
   $('overlapRegimes').addEventListener('change',()=>{persistNow();drawAll();});
   $('viewX').addEventListener('change',()=>{persistNow();drawAll();});
+  for(const field of ['curvatureFromX','curvatureToX'])
+    $(field).addEventListener('input',()=>{persistNow();drawAll();});
+  $('curvatureReset').addEventListener('click',()=>{
+    $('curvatureFromX').value='0';$('curvatureToX').value='';
+    persistNow();drawAll();
+  });
   $('downloadImage').addEventListener('click',exportImages);
   $('downloadBands').addEventListener('click',()=>downloadCSV('bands'));
   $('downloadGrid').addEventListener('click',()=>downloadCSV('grid'));

@@ -247,6 +247,18 @@ a { color: var(--primary); }
 input[type="range"] { width: 100%; accent-color: var(--primary); margin: 13px 0 5px; }
 .range-ends { display: flex; justify-content: space-between; color: #95a1b0; font-size: 11px; }
 .band-description { padding: 3px 14px 16px; margin: 0; color: #62748d; min-height: 41px; font-size: 12px; }
+.curvature-note { margin: -4px 0 13px; }
+.curvature-range { display: flex; flex-wrap: wrap; align-items: end; gap: 7px; }
+.curvature-range label { width: 76px; color: #64758a; font-size: 11px; }
+.curvature-range input { display: block; box-sizing: border-box; width: 100%; min-width: 0; margin-top: 3px; padding: 6px; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--ink); font-size: 12px; }
+.curvature-range .small-btn { padding: 7px 9px; }
+.curvature-range-error { margin: -6px 0 12px; color: #9a4741; }
+.curvature-samples { overflow-x: auto; padding: 0 14px 14px; color: #566983; font-size: 11px; }
+.curvature-samples:empty { display: none; }
+.curvature-samples table { width: 100%; text-align: right; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.curvature-samples caption { margin-bottom: 5px; text-align: left; }
+.curvature-samples th, .curvature-samples td { border-top: 1px solid var(--line-soft); padding: 6px 5px; white-space: nowrap; }
+.curvature-samples td small { display: block; color: #61738c; }
 .sweep-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 16px; margin: 12px 0 17px; background: #fff; border: 1px solid var(--line); border-radius: 4px; }
 .sweep-controls label { flex: 1; min-width: 105px; }
 .sweep-controls .primary-btn { width: auto; justify-content: center; min-width: 145px; }

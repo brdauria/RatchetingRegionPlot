@@ -45,6 +45,11 @@ assert.ok(existsSync(new URL('.nojekyll', base)));
 assert.doesNotMatch(html, /time normalization|independent of MathJax|RESEARCH LAB/);
 assert.match(html, /Pin current solution/);
 assert.match(html, /Show pinned boundaries/);
+assert.match(html, /data-tab="curvature"/);
+assert.match(html, /id="tab-curvature"/);
+assert.match(html, /id="curvatureSlider"/);
+assert.match(html, /id="curvatureFromX"/);
+assert.match(html, /id="curvatureToX"/);
 for (const button of html.matchAll(/<button\b[^>]*>/g)) {
   assert.match(button[0], /type="button"/);
 }

@@ -1,6 +1,7 @@
 import {model} from './state.js';
 import {$,format} from './utils.js';
 import {drawRegion,drawRegionOverlay,overlapEnabled,OVERLAY_LEGEND} from './charts.js';
+import {gapAt,continuesAt} from '../math/solution-data.js';
 
 function saveBlob(content,type,filename){const blob=content instanceof Blob?content:new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function downloadCSV(which){
@@ -11,7 +12,7 @@ function downloadCSV(which){
     for(const row of model.solution.levels)for(const i of [1,2])for(const [index,b] of (i===1?row.b1:row.b2).entries())lines.push([i,row.c,index+1,...b].join(','));
   } else {
     lines.push('regime,c,x,continuation,normalized_gap');
-    for(const row of model.solution.levels)for(const i of [1,2])for(let j=0;j<=model.solution.nX;j++)lines.push([i,row.c,format(j*model.solution.dx,8),(i===1?row.mask1:row.mask2)[j],(i===1?row.gap1:row.gap2)[j]].join(','));
+    for(const row of model.solution.levels)for(const i of [1,2])for(let j=0;j<=model.solution.nX;j++)lines.push([i,row.c,format(j*model.solution.dx,8),Number(continuesAt(row,i,j)),gapAt(row,i,j)].join(','));
   }
   saveBlob(lines.join('\n'),'text/csv',which==='bands'?'ratcheting_bands.csv':'ratcheting_grid.csv');
 }

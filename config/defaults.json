@@ -118,6 +118,23 @@
       "dc": 0.01,
       "dx": 0.2,
       "xmax": 120
+    },
+    {
+      "name": "Nora email on Nov 8th, 2026",
+      "description": "Parameters from Nora email dated 8 November 2026",
+      "sigma1": 4,
+      "sigma2": 1.5,
+      "r1": 0.04,
+      "r2": 0.04,
+      "mu1": 11,
+      "mu2": 38,
+      "q1": 0.3,
+      "q2": 0.023,
+      "cmin": 11.5,
+      "cmax": 20,
+      "dc": 0.025,
+      "dx": 0.025,
+      "xmax": 140
     }
   ],
   "sweep": {
@@ -136,10 +153,10 @@
       "debounceMs": 500
     },
     "limits": {
-      "maxSpatialSteps": 1800,
-      "maxRateSteps": 300,
-      "maxGridCells": 250000,
-      "maxSweepWork": 1800000,
+      "maxSpatialSteps": 6000,
+      "maxRateSteps": 400,
+      "maxGridCells": 2500000,
+      "maxSweepWork": 10000000,
       "maxSweepSamples": 31
     },
     "persistence": {

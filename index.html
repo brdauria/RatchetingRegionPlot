@@ -55,9 +55,9 @@
       <div class="fields two">
         <label>Rate step <span class="parameter-symbol">\(\Delta c\)</span><input id="dc" type="number" min="0" step="0.01" value="0.04" /></label>
         <label>Surplus step <span class="parameter-symbol">\(\Delta x\)</span><input id="dx" type="number" min="0" step="0.05" value="0.2" /></label>
-        <label>Maximum surplus <span class="parameter-symbol">\(x_{\max}\)</span><input id="xmax" type="number" min="1" step="10" value="120" /></label>
+        <label>Surplus to display <span class="parameter-symbol">\(x_{\max}\)</span><input id="xmax" type="number" min="1" step="10" value="120" /></label>
       </div>
-      <p class="hint">Steps are adjusted to include both endpoints.</p>
+      <p class="hint">The solver can use a different right endpoint from the plots.</p>
       <label class="auto-update-control" for="autoUpdate"><input id="autoUpdate" type="checkbox" /><span><strong>Auto-update plots</strong><small>Recompute after <span id="autoDelayLabel">0.5 s</span> without edits</small></span></label>
       <button type="button" class="primary-btn" id="runBtn">Compute regions <span>→</span></button>
       <button type="button" class="secondary-btn" id="cancelBtn" hidden>Cancel calculation</button>
@@ -68,6 +68,7 @@
       <div class="tabs" role="tablist" aria-label="Plot views">
         <button type="button" class="tab active" data-tab="regions">Regions</button>
         <button type="button" class="tab" data-tab="slice">Rate slice</button>
+        <button type="button" class="tab" data-tab="curvature">Second derivative</button>
         <button type="button" class="tab" data-tab="sweep">Parameter sweep</button>
         <button type="button" class="tab" data-tab="about">Method</button>
       </div>
@@ -93,12 +94,12 @@
           <canvas id="mapOverlay" aria-label="Overlapping action and continuation maps; Regime 2 is 40 percent transparent" role="img"></canvas>
           <div id="regionOverlayLegend" class="legend overlay-legend" aria-label="Combined region colors"></div>
         </div>
-        <div class="info-strip"><div><strong id="metricGrid">—</strong><span>Rate × surplus grid</span></div><div><strong id="metricBands">—</strong><span>Max. continuation bands (R1 / R2)</span></div><div><strong id="metricResidual">—</strong><span>Max. discrete HJB residual</span></div></div>
+        <div class="info-strip"><div><strong id="metricGrid">—</strong><span>Lower rates × max. computed surplus nodes</span></div><div><strong id="metricBands">—</strong><span>Max. continuation bands (R1 / R2)</span></div><div><strong id="metricResidual">—</strong><span>Max. discrete HJB residual</span></div></div>
         <div class="actions"><button type="button" class="small-btn" id="pinBtn">Pin current solution</button><label class="inline-check"><input type="checkbox" id="showReference" checked /> Show pinned boundaries</label><button type="button" class="small-btn" id="downloadImage">Export plots as PNG</button><button type="button" class="small-btn" id="downloadBands">Export bands CSV</button><button type="button" class="small-btn" id="downloadGrid">Export full grid CSV</button></div>
         <p id="referenceInfo" class="hint"></p><p id="boundaryWarning" class="warning" hidden></p>
       </section>
       <section id="tab-slice" class="tab-panel">
-        <div class="section-row"><div><h2>Value of retaining the current rate</h2><p>Normalized discrete gap: \((V_i^k-V_i^{k+1})/(c_{k+1}-c_k)\).</p></div></div>
+        <div class="section-row"><div><h2>Value of retaining the current rate</h2><p>The normalized gap \((V_i^k-V_i^{k+1})/(c_{k+1}-c_k)\) estimates \(-\partial_c V_i\). The surplus \(x\) varies along the horizontal axis.</p></div></div>
         <div class="rate-control"><label for="sliceSlider">Current dividend rate <strong id="sliceLabel">—</strong></label><input id="sliceSlider" type="range" min="0" max="10" value="0" step="1" /><div class="range-ends"><span id="sliceMin">—</span><span id="sliceMax">—</span></div></div>
         <div class="plots" id="sliceSeparate"><div class="plot-panel"><div class="plot-head"><h3>Regime 1</h3><span id="sliceCount1">—</span></div><canvas id="slice1" aria-label="Regime 1 normalized gap curve"></canvas><p id="sliceBands1" class="band-description"></p></div>
           <div class="plot-panel"><div class="plot-head"><h3>Regime 2</h3><span id="sliceCount2">—</span></div><canvas id="slice2" aria-label="Regime 2 normalized gap curve"></canvas><p id="sliceBands2" class="band-description"></p></div></div>
@@ -107,6 +108,35 @@
           <canvas id="sliceOverlay" aria-label="Overlapping normalized gap curves for both regimes" role="img"></canvas>
           <div class="legend overlay-legend"><span><i class="curve-key regime-one"></i>Regime 1</span><span><i class="curve-key regime-two"></i>Regime 2 · 40% transparent</span></div>
           <p id="sliceOverlayBands1" class="band-description"></p><p id="sliceOverlayBands2" class="band-description"></p>
+        </div>
+      </section>
+      <section id="tab-curvature" class="tab-panel">
+        <div class="section-row">
+          <div><h2>Second surplus derivative</h2><p>Inspect \(\partial_{xx} V_i(x,c)\) at a fixed dividend rate in each regime.</p></div>
+          <div class="curvature-range" role="group" aria-label="Surplus range">
+            <label for="curvatureFromX">From x<input id="curvatureFromX" type="number" min="0" step="any" value="0" aria-describedby="curvatureRangeError" /></label>
+            <label for="curvatureToX">To x<input id="curvatureToX" type="number" min="0" step="any" placeholder="Full" aria-describedby="curvatureRangeError" /></label>
+            <button type="button" class="small-btn" id="curvatureReset">Reset</button>
+          </div>
+        </div>
+        <p id="curvatureRangeError" class="hint curvature-range-error" role="status" hidden></p>
+        <div class="rate-control">
+          <label for="curvatureSlider">Current dividend rate <strong id="curvatureLabel">—</strong></label>
+          <input id="curvatureSlider" type="range" min="0" max="0" value="0" step="1" disabled />
+          <div class="range-ends"><span id="curvatureMin">—</span><span id="curvatureMax">—</span></div>
+        </div>
+        <p id="curvatureNote" class="hint curvature-note">Dashed lines mark estimated switching boundaries. Refine both grid steps to check whether a jump persists.</p>
+        <div class="plots">
+          <div class="plot-panel">
+            <div class="plot-head"><h3>Regime 1</h3><span id="curvatureCount1">—</span></div>
+            <canvas id="curvature1" aria-label="Regime 1 second surplus derivative and switching boundaries" role="img"></canvas>
+            <div id="curvatureSamples1" class="curvature-samples"></div>
+          </div>
+          <div class="plot-panel">
+            <div class="plot-head"><h3>Regime 2</h3><span id="curvatureCount2">—</span></div>
+            <canvas id="curvature2" aria-label="Regime 2 second surplus derivative and switching boundaries" role="img"></canvas>
+            <div id="curvatureSamples2" class="curvature-samples"></div>
+          </div>
         </div>
       </section>
       <section id="tab-sweep" class="tab-panel">
@@ -157,8 +187,9 @@
           <p>Continuation is blue; action is orange. At \(c_N=\bar c\), no further increase is possible.</p>
 
           <h3>Computation and accuracy</h3>
-          <p>The fixed-rate solution at \(\bar c\) uses the two negative characteristic roots.
-            Lower rates are solved in descending order by an exponentially fitted spatial discretization and block-tridiagonal policy iteration.</p>
+          <p>The fixed-rate solution at \(\bar c\) is evaluated analytically from the two negative characteristic roots.
+            Lower rates are solved in descending order by an exponentially fitted spatial discretization and block-tridiagonal policy iteration.
+            Each rate uses the next higher rate's solution and stores the nonzero gaps for the plots.</p>
           <p>With \(R=\operatorname{diag}(r_1,r_2)\), the regime-specific limits are</p>
           <div class="math-panel compact-equation">
             \[
@@ -171,12 +202,13 @@
             \[
               V_i^k(0)=0,
               \qquad
-              V_i^k(x_{\max})=V_i^N(x_{\max}).
+              V_i^k(x_{\mathrm{right}})=V_i^N(x_{\mathrm{right}}).
             \]
           </div>
-          <p>The right boundary assumes immediate increase to \(\bar c\).
-            Check narrow bands by reducing \(\Delta c\) and \(\Delta x\), and by increasing \(x_{\max}\).
-            The reported residual checks the discrete equations, not mesh or truncation error.</p>
+          <p>Beyond the large-surplus threshold in the model, an immediate increase to \(\bar c\) is optimal.
+            The solver checks the right tail on the grid and uses the fixed-rate value where the check passes.
+            Check narrow bands by reducing \(\Delta c\) and \(\Delta x\).
+            The reported residual measures accuracy on the discrete grid.</p>
           <p>Band counts include runs of at least two surplus grid points.
             Reported endpoints are grid locations, not interpolated free boundaries.</p>
         </article>

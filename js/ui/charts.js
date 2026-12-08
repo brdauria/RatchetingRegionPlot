@@ -1,5 +1,6 @@
 import {model} from './state.js';
 import {$,format} from './utils.js';
+import {gapAt,curvatureSlice} from '../math/solution-data.js';
 
 // At 50% opacity opposite classifications would have the same mixed color.
 // 60% preserves distinct colors for the two ways the regimes can disagree.
@@ -32,15 +33,15 @@ function setupCanvas(id,height=360){
   const ctx=el.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,height);
   return {ctx,W,H:height,dpr,left:47,right:W-14,top:15,bottom:height-39};
 }
-function axes(fig,xmax,ymin,ymax,xTitle,yTitle){
+function axes(fig,xmax,ymin,ymax,xTitle,yTitle,{xmin=0,formatX=x=>format(x,1),formatY=y=>format(y,3)}={}){
   const {ctx,left,right,top,bottom}=fig;
   ctx.fillStyle='#fff';ctx.fillRect(0,0,fig.W,fig.H);
   ctx.strokeStyle='#d8e1eb';ctx.lineWidth=1;ctx.strokeRect(left,top,right-left,bottom-top);
   ctx.fillStyle='#76859a';ctx.font='11px Arial';
   for(let i=0;i<=5;i++){
     const x=left+(right-left)*i/5,y=bottom-(bottom-top)*i/5;
-    ctx.textAlign='center';ctx.fillText(format(xmax*i/5,1),x,bottom+17);
-    ctx.textAlign='right';ctx.fillText(format(ymin+(ymax-ymin)*i/5,3),left-6,y+4);
+    ctx.textAlign='center';ctx.fillText(formatX(xmin+(xmax-xmin)*i/5),x,bottom+17);
+    ctx.textAlign='right';ctx.fillText(formatY(ymin+(ymax-ymin)*i/5),left-6,y+4);
   }
   ctx.textAlign='center';ctx.fillText(xTitle,(left+right)/2,fig.H-5);
   ctx.save();ctx.translate(11,(top+bottom)/2);ctx.rotate(-Math.PI/2);ctx.fillText(yTitle,0,0);ctx.restore();
@@ -59,15 +60,14 @@ function paintRegion(fig,regime){
   ctx.fillStyle='#e69a4a';ctx.fillRect(left,top,right-left,bottom-top);
   ctx.fillStyle='#2c72ce';
   for(let k=0;k<model.solution.nC;k++){
-    const flag=regime===1?model.solution.levels[k].mask1:model.solution.levels[k].mask2;
+    const segments=model.solution.levels[k]['segments'+regime];
     // Align cell edges with device pixels to avoid seams between rate rows.
     const y=Math.round((bottom-(k+1)*stepY)*fig.dpr)/fig.dpr;
     const yEnd=Math.round((bottom-k*stepY)*fig.dpr)/fig.dpr;
-    for(let j=1;j<model.solution.nX;j++){
-      if(!flag[j])continue;
-      const a=j;while(j+1<model.solution.nX&&flag[j+1])j++;
-      const x=Math.round((left+(a-.5)*stepX)*fig.dpr)/fig.dpr;
-      const xEnd=Math.round((left+(j+.5)*stepX)*fig.dpr)/fig.dpr;
+    for(const [first,last] of segments){
+      const x=Math.round((left+(first-.5)*stepX)*fig.dpr)/fig.dpr;
+      if(x>=right)break;
+      const xEnd=Math.round((left+(last+.5)*stepX)*fig.dpr)/fig.dpr;
       ctx.fillRect(x,y,xEnd-x,yEnd-y);
     }
   }
@@ -108,15 +108,17 @@ function drawRegionOverlay(id='mapOverlay'){
 function drawSlice(id,regime){
   if(!model.solution)return;
   const fig=setupCanvas(id,320);const {ctx,left,right,top,bottom}=fig;
-  const row=model.solution.levels[Number($('sliceSlider').value)];const gap=regime===1?row.gap1:row.gap2;
-  let max=0;for(let j=1;j<gap.length-1 && j*model.solution.dx<=viewMaxX();j++)max=Math.max(max,gap[j]);max=max>0?max*1.08:1;
-  const vMax=viewMaxX();
+  const row=model.solution.levels[Number($('sliceSlider').value)],vMax=viewMaxX();
+  const last=Math.min(model.solution.nX,Math.ceil(vMax/model.solution.dx));
+  let max=0;
+  for(let j=0;j<=last;j++)max=Math.max(max,gapAt(row,regime,j));
+  max=max>0?max*1.08:1;
   axes(fig,vMax,0,max,'surplus  x','normalized gap');
   const xScale=(right-left)*model.solution.dx/vMax, yScale=(bottom-top)/max;
   ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
   ctx.strokeStyle='#2267c6';ctx.lineWidth=1.7;ctx.beginPath();
-  for(let j=0;j<=model.solution.nX;j++){
-    const x=left+j*xScale,y=bottom-gap[j]*yScale;
+  for(let j=0;j<=last;j++){
+    const x=left+j*xScale,y=bottom-gapAt(row,regime,j)*yScale;
     if(j===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
   } ctx.stroke();
   ctx.fillStyle='rgba(43,114,206,.12)';ctx.lineTo(right,bottom);ctx.lineTo(left,bottom);ctx.fill();
@@ -130,19 +132,19 @@ function drawSliceOverlay(){
   if(!model.solution)return;
   const fig=setupCanvas('sliceOverlay',320),{ctx,left,right,top,bottom}=fig;
   const row=model.solution.levels[Number($('sliceSlider').value)],vMax=viewMaxX();
+  const last=Math.min(model.solution.nX,Math.ceil(vMax/model.solution.dx));
   let max=0;
-  for(const gap of [row.gap1,row.gap2])for(let j=1;j<gap.length-1&&j*model.solution.dx<=vMax;j++)max=Math.max(max,gap[j]);
+  for(const regime of [1,2])for(let j=0;j<=last;j++)max=Math.max(max,gapAt(row,regime,j));
   max=max>0?max*1.08:1;
   axes(fig,vMax,0,max,'surplus  x','normalized gap');
   const xScale=(right-left)*model.solution.dx/vMax,yScale=(bottom-top)/max;
   for(const regime of [1,2]){
-    const gap=regime===1?row.gap1:row.gap2;
     ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
     ctx.globalAlpha=regime===1?1:OVERLAY_OPACITY;
     ctx.strokeStyle=regime===1?'#2267c6':'#a7400b';ctx.lineWidth=2.5;
     ctx.setLineDash(regime===1?[]:[6,3]);ctx.beginPath();
-    for(let j=0;j<=Math.min(model.solution.nX,Math.ceil(vMax/model.solution.dx));j++){
-      const x=left+j*xScale,y=bottom-gap[j]*yScale;
+    for(let j=0;j<=last;j++){
+      const x=left+j*xScale,y=bottom-gapAt(row,regime,j)*yScale;
       if(j===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
     }
     ctx.stroke();ctx.restore();
@@ -152,12 +154,165 @@ function drawSliceOverlay(){
   }
 }
 function drawRateSlices(){if(overlapEnabled())drawSliceOverlay();else{drawSlice('slice1',1);drawSlice('slice2',2);}}
-function drawAll(){syncPlotLayout();if(model.solution){
+
+const curvatureCache=new WeakMap();
+const curvatureViewport=new WeakMap();
+function curvatureNumber(value,digits=5){
+  if(value===0)return '0';
+  return Math.abs(value)<10**(-digits)||Math.abs(value)>=1e4?value.toExponential(2):format(value,digits);
+}
+function readCurvatureViewport(solution){
+  const from=$('curvatureFromX'),to=$('curvatureToX'),error=$('curvatureRangeError');
+  const xmin=from.value===''?0:Number(from.value);
+  const xmax=to.value===''?solution.xmax:Number(to.value);
+  const valid=!from.validity.badInput&&!to.validity.badInput&&xmin>=0&&xmin<xmax&&xmax<=solution.xmax;
+  error.hidden=valid;
+  from.setAttribute('aria-invalid',String(!valid));
+  to.setAttribute('aria-invalid',String(!valid));
+  if(valid){
+    const view={xmin,xmax};
+    curvatureViewport.set(solution,view);
+    return view;
+  }
+  error.textContent=`Choose a range between 0 and ${solution.xmax}, with From x below To x.`;
+  return curvatureViewport.get(solution)??{xmin:0,xmax:solution.xmax};
+}
+function boundarySample(values,dx,boundaries,index,direction,view){
+  const boundary=boundaries[index];
+  const neighbor=boundaries[index+direction]??(direction<0?-Infinity:Infinity);
+  const start=direction<0?Math.ceil(boundary/dx)-1:Math.floor(boundary/dx)+1;
+  for(let j=start;j>=0&&j<values.length;j+=direction){
+    const x=j*dx;
+    if(x<view.xmin||x>view.xmax||direction*(x-neighbor)>=0||Math.abs(x-boundary)>3.01*dx)break;
+    if(direction*(x-boundary)>0&&Number.isFinite(values[j]))return {x,value:values[j]};
+  }
+  return null;
+}
+function showBoundarySamples(regime,values,dx,boundaries,currentBoundaries,view){
+  const container=$('curvatureSamples'+regime);
+  container.replaceChildren();
+  if(!boundaries.some(x=>x>=view.xmin&&x<=view.xmax))return;
+  const table=document.createElement('table');
+  table.createCaption().textContent='Nearest grid estimates within three surplus steps';
+  const header=table.createTHead().insertRow();
+  for(const label of ['Boundary x ≈','Left sample','Right sample']){
+    const cell=document.createElement('th');
+    cell.scope='col';cell.textContent=label;header.appendChild(cell);
+  }
+  const body=table.createTBody();
+  boundaries.forEach((boundary,index)=>{
+    if(boundary<view.xmin||boundary>view.xmax)return;
+    const row=body.insertRow(),location=row.insertCell();
+    location.textContent=curvatureNumber(boundary);
+    if(!currentBoundaries.has(boundary)){
+      const source=document.createElement('small');
+      source.textContent='Higher rate';location.appendChild(source);
+    }
+    for(const direction of [-1,1]){
+      const cell=row.insertCell();
+      const sample=boundarySample(values,dx,boundaries,index,direction,view);
+      cell.textContent=sample?curvatureNumber(sample.value):'—';
+      if(sample){
+        const x=document.createElement('small');
+        x.textContent='x = '+curvatureNumber(sample.x);cell.appendChild(x);
+      }
+    }
+  });
+  container.appendChild(table);
+}
+function drawCurvatureCurve(regime,values,boundaries,currentBoundaries,view,atCap){
+  const fig=setupCanvas('curvature'+regime,320);
+  fig.left=66;
+  const {ctx,left,right,top,bottom}=fig,dx=model.solution.dx,{xmin,xmax}=view;
+  const span=xmax-xmin,tolerance=8*Number.EPSILON*Math.max(1,xmax);
+  const first=Math.max(0,Math.ceil((xmin-tolerance)/dx));
+  const last=Math.min(values.length-1,Math.floor((xmax+tolerance)/dx));
+  let ymin=Infinity,ymax=-Infinity;
+  for(let j=first;j<=last;j++)if(Number.isFinite(values[j])){
+    ymin=Math.min(ymin,values[j]);ymax=Math.max(ymax,values[j]);
+  }
+  const hasSamples=Number.isFinite(ymin);
+  if(hasSamples){
+    const padding=.07*(ymax-ymin||Math.abs(ymax)||1);
+    ymin-=padding;ymax+=padding;
+  }else{
+    ymin=-1;ymax=1;
+  }
+  const digits=Math.max(1,Math.min(15,1-Math.floor(Math.log10(span/5))));
+  axes(fig,xmax,ymin,ymax,'surplus  x','∂²V / ∂x²',
+    {xmin,formatX:x=>curvatureNumber(x,digits),formatY:y=>curvatureNumber(y,4)});
+  const xPixel=x=>left+(right-left)*(x-xmin)/span,yPixel=y=>bottom-(bottom-top)*(y-ymin)/(ymax-ymin);
+  ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
+  if(ymin<=0&&ymax>=0){
+    ctx.strokeStyle='#d8e1eb';ctx.beginPath();
+    ctx.moveTo(left,yPixel(0));ctx.lineTo(right,yPixel(0));ctx.stroke();
+  }
+  for(const boundary of boundaries)if(boundary>=xmin&&boundary<=xmax){
+    const current=currentBoundaries.has(boundary);
+    ctx.strokeStyle=current?'#a75417':'#8794a5';
+    ctx.setLineDash(current?[4,4]:[2,3]);
+    const x=xPixel(boundary);
+    ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,bottom);ctx.stroke();
+  }
+  ctx.setLineDash([]);ctx.strokeStyle=regime===1?'#2267c6':'#a7400b';ctx.lineWidth=1.8;
+  ctx.beginPath();
+  const isolated=[];
+  let connected=false;
+  for(let j=first;j<=last;j++){
+    const value=values[j];
+    if(!Number.isFinite(value)){connected=false;continue;}
+    const x=xPixel(j*dx),y=yPixel(value);
+    if(connected)ctx.lineTo(x,y);
+    else {
+      ctx.moveTo(x,y);
+      if(j===last||!Number.isFinite(values[j+1]))isolated.push([x,y]);
+    }
+    connected=true;
+  }
+  ctx.stroke();
+  ctx.fillStyle=ctx.strokeStyle;
+  for(const [x,y] of isolated){ctx.beginPath();ctx.arc(x,y,2,0,2*Math.PI);ctx.fill();}
+  ctx.restore();
+  const count=boundaries.filter(x=>x>=xmin&&x<=xmax).length;
+  $('curvatureCount'+regime).textContent=!hasSamples?'No curvature samples in view':atCap?'Analytic fixed-rate value':
+    count===0?'No boundary in view':count===1?'1 boundary in view':count+' boundaries in view';
+  showBoundarySamples(regime,values,dx,boundaries,currentBoundaries,view);
+}
+function drawCurvature(){
+  const solution=model.solution;
+  if(!solution)return;
+  const k=Number($('curvatureSlider').value),atCap=k===solution.nC;
+  let cached=curvatureCache.get(solution);
+  if(cached?.level!==k){
+    cached={level:k,data:curvatureSlice(solution,k)};
+    curvatureCache.set(solution,cached);
+  }
+  const curvatureData=cached.data;
+  const view=readCurvatureViewport(solution);
+  $('curvatureLabel').textContent=format(atCap?solution.params.cmax:solution.levels[k].c,5);
+  $('curvatureNote').textContent=atCap
+    ? 'The fixed-rate solution gives this curvature analytically at the maximum dividend rate.'
+    : 'Dashed lines mark switching boundaries at the selected rate. Dotted lines mark boundaries inherited from higher rates. Refine both grid steps to check whether a jump persists.';
+  for(const regime of [1,2]){
+    const boundaries=curvatureData['boundaries'+regime];
+    const currentBoundaries=new Set(curvatureData['currentBoundaries'+regime]??boundaries);
+    drawCurvatureCurve(regime,curvatureData['curvature'+regime],boundaries,currentBoundaries,view,atCap);
+  }
+}
+function drawAll(){
+  syncPlotLayout();
+  const tab=document.querySelector('.tab.active')?.dataset.tab;
+  if(model.solution&&tab==='regions'){
     if(overlapEnabled())drawRegionOverlay();else{drawRegion('map1',1);drawRegion('map2',2);}
-    drawRateSlices();
+    $('referenceInfo').textContent=model.pinned?'Dashed white lines: pinned boundaries.':'';
+  }else if(model.solution&&tab==='slice'){
     $('sliceLabel').textContent=format(model.solution.levels[Number($('sliceSlider').value)].c,5);
-    $('referenceInfo').textContent=model.pinned?'Dashed white lines: pinned boundaries.':'';}
-  if(model.sweepResult)drawSweep();
+    drawRateSlices();
+  }else if(tab==='curvature'){
+    drawCurvature();
+  }else if(model.sweepResult&&tab==='sweep'){
+    drawSweep();
+  }
 }
 function drawSweep(){if(!model.sweepResult)return;
   const fig=setupCanvas('sweepCanvas',425);const {ctx,left,right,top,bottom}=fig;
@@ -179,4 +334,4 @@ function drawSweep(){if(!model.sweepResult)return;
   for(let i=0;i<4;i++){ctx.fillStyle=colors[i];ctx.fillRect(left+1+i*23,top+1,17,4);}
 }
 
-export {drawAll,drawSlice,drawRateSlices,drawRegion,drawRegionOverlay,drawSweep};
+export {drawAll,drawSlice,drawRateSlices,drawRegion,drawRegionOverlay,drawSweep,drawCurvature};
