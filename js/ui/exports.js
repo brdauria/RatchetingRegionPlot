@@ -1,6 +1,6 @@
 import {model} from './state.js';
 import {$,format} from './utils.js';
-import {drawRegion,drawRegionOverlay,overlapEnabled,OVERLAY_LEGEND} from './charts.js';
+import {drawRegion,drawRegionOverlay,overlapEnabled,OVERLAY_LEGEND,CONTOUR_STYLES} from './charts.js';
 import {gapAt,continuesAt} from '../math/solution-data.js';
 
 function saveBlob(content,type,filename){const blob=content instanceof Blob?content:new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
@@ -22,15 +22,20 @@ function exportImages(){if(!model.solution)return;
     const source=$('mapOverlay'),cv=document.createElement('canvas');
     const cssWidth=Math.max(230,Math.round(source.getBoundingClientRect().width)),ratio=source.width/cssWidth;
     const columns=cssWidth>=620?2:1;
-    cv.width=source.width;cv.height=source.height+(80+Math.ceil(4/columns)*22)*ratio;
+    const contourNote=$('showContours').checked?20:0;
+    cv.width=source.width;cv.height=source.height+(80+Math.ceil(4/columns)*22+contourNote)*ratio;
     const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
     ctx.scale(ratio,ratio);ctx.fillStyle='#294261';ctx.font='16px Arial';
     ctx.fillText('Regime 1 + Regime 2',20,25);
     ctx.font='12px Arial';ctx.fillText('Regime 2 on top, 40% transparent',20,45);
+    if(contourNote){
+      ctx.fillStyle=CONTOUR_STYLES[0].color;ctx.fillText('R1: solid',20,65);
+      ctx.fillStyle=CONTOUR_STYLES[1].color;ctx.fillText('R2: dashed',105,65);
+    }
     const chartHeight=source.height/ratio;
-    ctx.drawImage(source,0,55,source.width/ratio,chartHeight);
+    ctx.drawImage(source,0,55+contourNote,source.width/ratio,chartHeight);
     OVERLAY_LEGEND.forEach(({color,label},index)=>{
-      const x=20+(index%columns)*(cssWidth/columns),y=chartHeight+78+Math.floor(index/columns)*22;
+      const x=20+(index%columns)*(cssWidth/columns),y=chartHeight+78+contourNote+Math.floor(index/columns)*22;
       ctx.fillStyle=color;ctx.fillRect(x,y-10,12,10);
       ctx.fillStyle='#42566f';ctx.fillText(label,x+18,y);
     });

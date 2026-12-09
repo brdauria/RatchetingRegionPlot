@@ -26,7 +26,8 @@ function persistNow() {
   const parameters=Object.fromEntries(names.map(name=>[name,$(name).value]));
   const sweep=Object.fromEntries(['sweepLo','sweepHi','sweepN','sweepRegime'].map(name=>[name,$(name).value]));
   draftStore.save({version:1,parameters,sweep,autoUpdate:autoEnabled(),viewX:$('viewX').value,
-    curvatureRange:{from:$('curvatureFromX').value,to:$('curvatureToX').value},overlapRegimes:$('overlapRegimes').checked});
+    curvatureRange:{from:$('curvatureFromX').value,to:$('curvatureToX').value},overlapRegimes:$('overlapRegimes').checked,
+    contours:{enabled:$('showContours').checked,scale:$('contourScale').value,count:$('contourCount').value,first:$('contourFirst').value,step:$('contourStep').value,first2:$('contourFirst2').value,step2:$('contourStep2').value}});
 }
 function parameterChanged(){
   persistNow();
@@ -209,6 +210,10 @@ async function init(){
         if(typeof draft.sweep?.[key]==='string')$(key).value=draft.sweep[key];
       if(typeof draft.autoUpdate==='boolean')$('autoUpdate').checked=draft.autoUpdate;
       if(typeof draft.overlapRegimes==='boolean')$('overlapRegimes').checked=draft.overlapRegimes;
+      if(typeof draft.contours?.enabled==='boolean')$('showContours').checked=draft.contours.enabled;
+      if(['linear','log'].includes(draft.contours?.scale))$('contourScale').value=draft.contours.scale;
+      for(const [key,id] of [['count','contourCount'],['first','contourFirst'],['step','contourStep'],['first2','contourFirst2'],['step2','contourStep2']])
+        if(typeof draft.contours?.[key]==='string')$(id).value=draft.contours[key];
       if(typeof draft.viewX==='string' && [...$('viewX').options].some(o=>o.value===draft.viewX))
         $('viewX').value=draft.viewX;
       if(typeof draft.curvatureRange?.from==='string')$('curvatureFromX').value=draft.curvatureRange.from;
@@ -252,6 +257,8 @@ async function init(){
   $('showReference').addEventListener('change',drawAll);
   $('overlapRegimes').addEventListener('change',()=>{persistNow();drawAll();});
   $('viewX').addEventListener('change',()=>{persistNow();drawAll();});
+  for(const id of ['showContours','contourScale','contourCount','contourFirst','contourStep','contourFirst2','contourStep2'])
+    $(id).addEventListener('change',()=>{persistNow();drawAll();});
   for(const field of ['curvatureFromX','curvatureToX'])
     $(field).addEventListener('input',()=>{persistNow();drawAll();});
   $('curvatureReset').addEventListener('click',()=>{

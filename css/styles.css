@@ -402,3 +402,14 @@ input[type="range"] { width: 100%; accent-color: var(--primary); margin: 13px 0 
 .auto-update-control:has(input:checked) { background: #f1f6ff; border-color: #bed1ee; }
 
 
+
+/* Optional value isolines in Regions */
+.contour-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.contour-options label { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #64758a; }
+.contour-options input, .contour-options select { background: #fff; padding: 6px; border: 1px solid var(--line); color: #435873; border-radius: 4px; font-size: 12px; }
+.contour-options input { width: 83px; }
+#contourCount { width: 55px; }
+.contour-info { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
+
+.curve-key.contour-one { border-top: 3px solid #004d40; }
+.curve-key.contour-two { border-top: 3px dashed #94135b; }

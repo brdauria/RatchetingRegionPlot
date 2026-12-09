@@ -1,6 +1,7 @@
 import {model} from './state.js';
 import {$,format} from './utils.js';
 import {gapAt,curvatureSlice} from '../math/solution-data.js';
+import {valueGrid,visibleValueMax,contourLevels,contourPaths} from '../math/value-contours.js';
 
 // At 50% opacity opposite classifications would have the same mixed color.
 // 60% preserves distinct colors for the two ways the regimes can disagree.
@@ -11,9 +12,14 @@ export const OVERLAY_LEGEND=[
   {color:'#768299',label:'Only Regime 2 continues'},
   {color:'#e69a4a',label:'Both act'}
 ];
+export const CONTOUR_STYLES=[{color:'#004d40',name:'dark teal',dash:[]},{color:'#94135b',name:'magenta',dash:[5,4]}];
 export function overlapEnabled(){return !!$('overlapRegimes')?.checked;}
 function syncPlotLayout(){
   const overlap=overlapEnabled();
+  const contours=$('showContours').checked;
+  $('contourOptions').hidden=!contours;$('contourInfo').hidden=!contours;
+  for(const id of ['contourStepLabel','contourStepLabel2'])$(id).textContent=$('contourScale').value==='log'?'Level ratio':'Step ΔV';
+  $('contourLegend').hidden=!contours||!overlap;
   $('regionSeparate').hidden=overlap;$('regionOverlayPanel').hidden=!overlap;
   $('sliceSeparate').hidden=overlap;$('sliceOverlayPanel').hidden=!overlap;
   $('continuationLegend').hidden=overlap;$('actionLegend').hidden=overlap;
@@ -51,7 +57,7 @@ function drawRegion(id,regime){
   const fig=setupCanvas(id);
   const vMax=viewMaxX();
   axes(fig,vMax,model.solution.params.cmin,model.solution.params.cmax,'surplus  x','rate  c');
-  paintRegion(fig,regime);drawPinnedRegion(fig,regime);
+  paintRegion(fig,regime);drawPinnedRegion(fig,regime);drawValueContours(fig,[regime]);
 }
 function paintRegion(fig,regime){
   const {ctx,left,right,top,bottom}=fig,vMax=viewMaxX();
@@ -103,7 +109,91 @@ function drawRegionOverlay(id='mapOverlay'){
   paintRegion({...fig,ctx},2);
   fig.ctx.save();fig.ctx.globalAlpha=OVERLAY_OPACITY;
   fig.ctx.drawImage(layer,0,0,fig.W,fig.H);fig.ctx.restore();
-  drawPinnedRegion(fig,1);drawPinnedRegion(fig,2);
+  drawPinnedRegion(fig,1);drawPinnedRegion(fig,2);drawValueContours(fig,[1,2]);
+}
+// Cache geometry for the current solution and level settings. Toggling regime
+// overlap, pinning or resizing does not require reconstructing or solving again.
+const contourCache=new WeakMap();
+const contourNumber=v=>Number(v.toPrecision(5)).toString();
+function currentContours(){
+  if(!$('showContours').checked||!model.solution)return null;
+  const solution=model.solution,info=$('contourInfo');
+  const fields=['contourCount','contourFirst','contourStep','contourFirst2','contourStep2'];
+  const rightIndex=Math.min(solution.nX,viewMaxX()/solution.dx);
+  const key=JSON.stringify([rightIndex,$('contourScale').value,...fields.map(id=>$(id).value)]);
+  try{
+    if($('contourCount').validity.badInput)throw Error('Enter a valid contour count.');
+    let cached=contourCache.get(solution);
+    if(cached?.key!==key){
+      const scale=$('contourScale').value,count=Number($('contourCount').value);
+      // Each regime gets its own visible value range, including the fractional
+      // grid cell at the viewport edge. No solver rerun is necessary.
+      const states=[1,2].map(regime=>{
+        const suffix=regime===1?'':'2';
+        const first=$('contourFirst'+suffix),step=$('contourStep'+suffix);
+        try{
+          if(first.validity.badInput||step.validity.badInput)throw Error('Enter valid numeric settings.');
+          const rows=valueGrid(solution,regime,Math.ceil(rightIndex));
+          const max=visibleValueMax(rows,rightIndex);
+          const levels=contourLevels(max,{scale,count,first:first.value===''?null:Number(first.value),step:step.value===''?null:Number(step.value)});
+          return {max,levels,paths:levels.map(level=>({level,paths:contourPaths(rows,level)}))};
+        }catch(error){return {levels:[],paths:[],error:error.message};}
+      });
+      cached={key,states};contourCache.set(solution,cached);
+    }
+    info.textContent=cached.states.map(({max,levels,error},i)=>{
+      const prefix=`Regime ${i+1}: `;
+      if(error)return prefix+error;
+      if(!levels.length)return prefix+'No positive contour levels below the visible maximum.';
+      const spacing=levels.length>1?($('contourScale').value==='log'
+        ?'ratio '+contourNumber(levels[1]/levels[0]):'ΔV = '+contourNumber(levels[1]-levels[0])):'';
+      return `${prefix}${levels.length} levels (visible max ${contourNumber(max)}${spacing?', '+spacing:''}): ${levels.map(contourNumber).join(', ')}.`;
+    }).join(' ')+' Automatic levels follow the visible domain; explicit steps may yield fewer levels.';
+    return cached;
+  }catch(error){info.textContent=error.message;return null;}
+}
+function drawValueContours(fig,regimes){
+  const data=currentContours();if(!data)return;
+  const {ctx,left,right,top,bottom}=fig,solution=model.solution;
+  const xScale=(right-left)*solution.dx/viewMaxX(),yScale=(bottom-top)/solution.nC;
+  const placed=[],labelGroups=[];
+  ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
+  ctx.lineJoin='round';ctx.lineCap='round';
+  for(const regime of regimes){
+    const {color,dash}=CONTOUR_STYLES[regime-1];
+    const dashed=regimes.length>1&&dash.length>0;
+    const candidates=[];
+    ctx.setLineDash(dashed?dash:[]);
+    for(const {level,paths} of data.states[regime-1].paths){
+      ctx.beginPath();
+      for(const path of paths){
+        path.forEach(([j,k],i)=>{const x=left+j*xScale,y=bottom-k*yScale;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});
+        // Try labels at several heights, away from edges and other labels.
+        for(const t of dashed?[.70,.85,.55,.35,.15]:[.30,.15,.45,.65,.85]){
+          const [j,k]=path[Math.round(t*(path.length-1))];
+          candidates.push({level,x:left+j*xScale,y:bottom-k*yScale});
+        }
+      }
+      ctx.strokeStyle='rgba(255,255,255,.82)';ctx.lineWidth=2.7;ctx.stroke();
+      ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.stroke();
+    }
+    labelGroups.push({color,candidates});
+  }
+  ctx.setLineDash([]);ctx.font='10px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const {color,candidates} of labelGroups){
+    const labeled=new Set();
+    for(const {level,x,y} of candidates){
+      if(labeled.has(level))continue;
+      const label=contourNumber(level),w=ctx.measureText(label).width+6,h=13;
+      const rect=[x-w/2,y-h/2,x+w/2,y+h/2];
+      if(rect[0]<left+2||rect[2]>right-2||rect[1]<top+2||rect[3]>bottom-2)continue;
+      if(placed.some(r=>rect[0]<r[2]+3&&rect[2]>r[0]-3&&rect[1]<r[3]+3&&rect[3]>r[1]-3))continue;
+      ctx.fillStyle='rgba(255,255,255,.92)';ctx.fillRect(rect[0],rect[1],w,h);
+      ctx.fillStyle=color;ctx.fillText(label,x,y);
+      placed.push(rect);labeled.add(level);
+    }
+  }
+  ctx.restore();
 }
 function drawSlice(id,regime){
   if(!model.solution)return;

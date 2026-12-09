@@ -85,6 +85,18 @@
         <div class="section-row"><div><h2>Action and continuation regions</h2><p>Surplus \(x\) and current dividend rate \(c\).</p></div>
           <div class="legend"><span id="continuationLegend"><i class="swatch blue"></i>Continuation</span><span id="actionLegend"><i class="swatch orange"></i>Action</span><label class="viewport-label">View x ≤ <select id="viewX"><option value="15">15</option><option value="30" selected>30</option><option value="60">60</option><option value="full">Full domain</option></select></label></div>
         </div>
+        <div class="plot-view-controls contour-controls" role="group" aria-label="Value function contour controls">
+          <label class="inline-check"><input type="checkbox" id="showContours" /> Show value contours</label>
+          <div id="contourOptions" class="contour-options" hidden>
+            <label>Spacing <select id="contourScale"><option value="linear">Linear</option><option value="log">Logarithmic</option></select></label>
+            <label>Levels per regime <input id="contourCount" type="number" min="1" max="40" step="1" value="10" title="Number of levels per regime (maximum with manual spacing)" /></label>
+            <label>R1 first level <input id="contourFirst" type="number" step="any" placeholder="Auto" /></label>
+            <label>R1 <span id="contourStepLabel">Step ΔV</span> <input id="contourStep" type="number" step="any" placeholder="Auto" /></label>
+            <label>R2 first level <input id="contourFirst2" type="number" step="any" placeholder="Auto" /></label>
+            <label>R2 <span id="contourStepLabel2">Step ΔV</span> <input id="contourStep2" type="number" step="any" placeholder="Auto" /></label>
+          </div>
+          <p id="contourInfo" class="hint contour-info" role="status" hidden></p>
+        </div>
         <div class="plots" id="regionSeparate">
           <div class="plot-panel"><div class="plot-head"><h3>Regime 1</h3><span id="bandCount1">—</span></div><canvas id="map1" aria-label="Regime 1 action continuation map" role="img"></canvas></div>
           <div class="plot-panel"><div class="plot-head"><h3>Regime 2</h3><span id="bandCount2">—</span></div><canvas id="map2" aria-label="Regime 2 action continuation map" role="img"></canvas></div>
@@ -93,6 +105,7 @@
           <div class="plot-head"><h3>Regime 1 + Regime 2</h3><span>Regime 1 below · Regime 2 above</span></div>
           <canvas id="mapOverlay" aria-label="Overlapping action and continuation maps; Regime 2 is 40 percent transparent" role="img"></canvas>
           <div id="regionOverlayLegend" class="legend overlay-legend" aria-label="Combined region colors"></div>
+          <div id="contourLegend" class="legend overlay-legend" aria-label="Value contour colors" hidden><span><i class="curve-key contour-one"></i>Regime 1 value</span><span><i class="curve-key contour-two"></i>Regime 2 value</span></div>
         </div>
         <div class="info-strip"><div><strong id="metricGrid">—</strong><span>Lower rates × max. computed surplus nodes</span></div><div><strong id="metricBands">—</strong><span>Max. continuation bands (R1 / R2)</span></div><div><strong id="metricResidual">—</strong><span>Max. discrete HJB residual</span></div></div>
         <div class="actions"><button type="button" class="small-btn" id="pinBtn">Pin current solution</button><label class="inline-check"><input type="checkbox" id="showReference" checked /> Show pinned boundaries</label><button type="button" class="small-btn" id="downloadImage">Export plots as PNG</button><button type="button" class="small-btn" id="downloadBands">Export bands CSV</button><button type="button" class="small-btn" id="downloadGrid">Export full grid CSV</button></div>
