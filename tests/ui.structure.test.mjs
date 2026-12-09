@@ -54,3 +54,9 @@ for (const button of html.matchAll(/<button\b[^>]*>/g)) {
   assert.match(button[0], /type="button"/);
 }
 console.log('PASS: root publication and updated interface text');
+
+// Independent view controls live below the relevant canvas, not in the header.
+assert.doesNotMatch(html,/id="viewX"/);
+for(const [canvas,id] of [['map1','viewXone'],['map2','viewXtwo'],['mapOverlay','viewXcombined'],['slice1','sliceViewXone'],['slice2','sliceViewXtwo'],['sliceOverlay','sliceViewXcombined']]){
+  assert.match(html,new RegExp(`<canvas id="${canvas}"[^>]*></canvas>\\s*<div class="region-viewport"[^>]*>\\s*<label[^>]*>[^<]*<input id="${id}"`));
+}

@@ -73,7 +73,7 @@ test('canvas drawing integrates value contours into separate and combined region
     return (...args)=>calls.push([key,...args]);
   },set(target,key,value){calls.push(['set',key,value]);target[key]=value;return true;}});
   const canvas=()=>({style:{},getBoundingClientRect:()=>({width:700}),getContext:context});
-  const nodes={map1:canvas(),map2:canvas(),mapOverlay:canvas(),viewX:{value:'full'},showReference:{checked:false},
+  const nodes={map1:canvas(),map2:canvas(),mapOverlay:canvas(),viewXone:{value:'30'},viewXtwo:{value:'30'},viewXcombined:{value:''},showReference:{checked:false},
     showContours:{checked:true},overlapRegimes:{checked:false},contourInfo:{textContent:''},
     contourScale:{value:'linear'},contourCount:{value:'8',validity:{}},contourFirst:{value:'',validity:{}},contourStep:{value:'',validity:{}},contourFirst2:{value:'',validity:{}},contourStep2:{value:'',validity:{}}};
   globalThis.document={getElementById:id=>nodes[id],createElement:()=>canvas()};globalThis.window={devicePixelRatio:1};
@@ -83,12 +83,22 @@ test('canvas drawing integrates value contours into separate and combined region
     assert.match(full,/Regime 1: 8 levels/);assert.match(full,/Regime 2: 8 levels/);
     const readMax=info=>[...info.matchAll(/visible max ([\d.]+)/g)].map(m=>Number(m[1]));
     const fullMax=readMax(full);assert.notEqual(fullMax[0],fullMax[1]);
-    nodes.viewX.value='15';drawRegion('map2',2);
+    nodes.viewXtwo.value='15';calls.length=0;drawRegion('map2',2);
     const zoom=nodes.contourInfo.textContent,zoomMax=readMax(zoom);
     assert.match(zoom,/Regime 1: 8 levels/);assert.match(zoom,/Regime 2: 8 levels/);
-    assert.ok(zoomMax.every((v,i)=>v<fullMax[i]));
+    assert.equal(zoomMax[0],fullMax[0]);assert.ok(zoomMax[1]<fullMax[1]);
+    assert.ok(calls.some(([name,label])=>name==='fillText'&&label==='15'));
+    nodes.viewXone.value='20';calls.length=0;drawRegion('map1',1);
+    const separate=readMax(nodes.contourInfo.textContent);
+    assert.ok(separate[0]<fullMax[0]);assert.equal(separate[1],zoomMax[1]);
+    assert.ok(calls.some(([name,label])=>name==='fillText'&&label==='20'));
     nodes.overlapRegimes.checked=true;calls.length=0;drawRegionOverlay();
-    assert.equal(nodes.contourInfo.textContent,zoom);
+    const combined=readMax(nodes.contourInfo.textContent);
+    assert.equal(combined[0],separate[0]);assert.ok(combined[1]>separate[1]);
+    assert.ok(calls.some(([name,label])=>name==='fillText'&&label==='20'));
+    nodes.viewXcombined.value='25';calls.length=0;drawRegionOverlay();
+    assert.ok(readMax(nodes.contourInfo.textContent).every((v,i)=>v>combined[i]));
+    assert.ok(calls.some(([name,label])=>name==='fillText'&&label==='25'));
     for(const {color} of CONTOUR_STYLES){
       assert.ok(calls.some(([type,key,value])=>type==='set'&&key==='strokeStyle'&&value===color));
     }

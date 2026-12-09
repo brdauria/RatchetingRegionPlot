@@ -55,9 +55,9 @@
       <div class="fields two">
         <label>Rate step <span class="parameter-symbol">\(\Delta c\)</span><input id="dc" type="number" min="0" step="0.01" value="0.04" /></label>
         <label>Surplus step <span class="parameter-symbol">\(\Delta x\)</span><input id="dx" type="number" min="0" step="0.05" value="0.2" /></label>
-        <label>Surplus to display <span class="parameter-symbol">\(x_{\max}\)</span><input id="xmax" type="number" min="1" step="10" value="120" /></label>
+        <label>Stored surplus domain <span class="parameter-symbol">\(x_{\max}\)</span><input id="xmax" type="number" min="1" step="10" value="120" /></label>
       </div>
-      <p class="hint">The solver can use a different right endpoint from the plots.</p>
+      <p class="hint">Maximum stored surplus range. Adjust individual plot limits below the charts without recomputing. The solver can use a different internal right endpoint.</p>
       <label class="auto-update-control" for="autoUpdate"><input id="autoUpdate" type="checkbox" /><span><strong>Auto-update plots</strong><small>Recompute after <span id="autoDelayLabel">0.5 s</span> without edits</small></span></label>
       <button type="button" class="primary-btn" id="runBtn">Compute regions <span>→</span></button>
       <button type="button" class="secondary-btn" id="cancelBtn" hidden>Cancel calculation</button>
@@ -83,7 +83,7 @@
       </div>
       <section id="tab-regions" class="tab-panel active">
         <div class="section-row"><div><h2>Action and continuation regions</h2><p>Surplus \(x\) and current dividend rate \(c\).</p></div>
-          <div class="legend"><span id="continuationLegend"><i class="swatch blue"></i>Continuation</span><span id="actionLegend"><i class="swatch orange"></i>Action</span><label class="viewport-label">View x ≤ <select id="viewX"><option value="15">15</option><option value="30" selected>30</option><option value="60">60</option><option value="full">Full domain</option></select></label></div>
+          <div class="legend"><span id="continuationLegend"><i class="swatch blue"></i>Continuation</span><span id="actionLegend"><i class="swatch orange"></i>Action</span></div>
         </div>
         <div class="plot-view-controls contour-controls" role="group" aria-label="Value function contour controls">
           <label class="inline-check"><input type="checkbox" id="showContours" /> Show value contours</label>
@@ -98,27 +98,57 @@
           <p id="contourInfo" class="hint contour-info" role="status" hidden></p>
         </div>
         <div class="plots" id="regionSeparate">
-          <div class="plot-panel"><div class="plot-head"><h3>Regime 1</h3><span id="bandCount1">—</span></div><canvas id="map1" aria-label="Regime 1 action continuation map" role="img"></canvas></div>
-          <div class="plot-panel"><div class="plot-head"><h3>Regime 2</h3><span id="bandCount2">—</span></div><canvas id="map2" aria-label="Regime 2 action continuation map" role="img"></canvas></div>
+          <div class="plot-panel"><div class="plot-head"><h3>Regime 1</h3><span id="bandCount1">—</span></div><canvas id="map1" aria-label="Regime 1 action continuation map" role="img"></canvas><div class="region-viewport" role="group" aria-label="Regime 1 surplus range">
+            <label for="viewXone">View x ≤ <input id="viewXone" data-range-key="one" type="number" min="0" step="any" placeholder="Auto" aria-describedby="viewXoneInfo" /></label>
+            <button type="button" class="small-btn" data-range-auto="one">Auto</button>
+            <button type="button" class="small-btn" data-range-full="one">Full domain</button>
+            <span id="viewXoneInfo" class="region-viewport-info" role="status">—</span>
+          </div></div>
+          <div class="plot-panel"><div class="plot-head"><h3>Regime 2</h3><span id="bandCount2">—</span></div><canvas id="map2" aria-label="Regime 2 action continuation map" role="img"></canvas><div class="region-viewport" role="group" aria-label="Regime 2 surplus range">
+            <label for="viewXtwo">View x ≤ <input id="viewXtwo" data-range-key="two" type="number" min="0" step="any" placeholder="Auto" aria-describedby="viewXtwoInfo" /></label>
+            <button type="button" class="small-btn" data-range-auto="two">Auto</button>
+            <button type="button" class="small-btn" data-range-full="two">Full domain</button>
+            <span id="viewXtwoInfo" class="region-viewport-info" role="status">—</span>
+          </div></div>
         </div>
         <div class="plot-panel" id="regionOverlayPanel" hidden>
           <div class="plot-head"><h3>Regime 1 + Regime 2</h3><span>Regime 1 below · Regime 2 above</span></div>
-          <canvas id="mapOverlay" aria-label="Overlapping action and continuation maps; Regime 2 is 40 percent transparent" role="img"></canvas>
+          <canvas id="mapOverlay" aria-label="Overlapping action and continuation maps; Regime 2 is 40 percent transparent" role="img"></canvas><div class="region-viewport" role="group" aria-label="Combined surplus range">
+            <label for="viewXcombined">View x ≤ <input id="viewXcombined" data-range-key="combined" type="number" min="0" step="any" placeholder="Auto" aria-describedby="viewXcombinedInfo" /></label>
+            <button type="button" class="small-btn" data-range-auto="combined">Auto</button>
+            <button type="button" class="small-btn" data-range-full="combined">Full domain</button>
+            <span id="viewXcombinedInfo" class="region-viewport-info" role="status">—</span>
+          </div>
           <div id="regionOverlayLegend" class="legend overlay-legend" aria-label="Combined region colors"></div>
           <div id="contourLegend" class="legend overlay-legend" aria-label="Value contour colors" hidden><span><i class="curve-key contour-one"></i>Regime 1 value</span><span><i class="curve-key contour-two"></i>Regime 2 value</span></div>
         </div>
         <div class="info-strip"><div><strong id="metricGrid">—</strong><span>Lower rates × max. computed surplus nodes</span></div><div><strong id="metricBands">—</strong><span>Max. continuation bands (R1 / R2)</span></div><div><strong id="metricResidual">—</strong><span>Max. discrete HJB residual</span></div></div>
-        <div class="actions"><button type="button" class="small-btn" id="pinBtn">Pin current solution</button><label class="inline-check"><input type="checkbox" id="showReference" checked /> Show pinned boundaries</label><button type="button" class="small-btn" id="downloadImage">Export plots as PNG</button><button type="button" class="small-btn" id="downloadBands">Export bands CSV</button><button type="button" class="small-btn" id="downloadGrid">Export full grid CSV</button></div>
+        <div class="actions"><button type="button" class="small-btn" id="pinBtn">Pin current solution</button><label class="inline-check"><input type="checkbox" id="showReference" checked /> Show pinned boundaries</label><button type="button" class="small-btn" id="downloadImage">Export plots as PNG</button><button type="button" class="small-btn" id="downloadPDF">Export plots as PDF</button><button type="button" class="small-btn" id="downloadBands">Export bands CSV</button><button type="button" class="small-btn" id="downloadGrid">Export full grid CSV</button></div>
         <p id="referenceInfo" class="hint"></p><p id="boundaryWarning" class="warning" hidden></p>
       </section>
       <section id="tab-slice" class="tab-panel">
         <div class="section-row"><div><h2>Value of retaining the current rate</h2><p>The normalized gap \((V_i^k-V_i^{k+1})/(c_{k+1}-c_k)\) estimates \(-\partial_c V_i\). The surplus \(x\) varies along the horizontal axis.</p></div></div>
         <div class="rate-control"><label for="sliceSlider">Current dividend rate <strong id="sliceLabel">—</strong></label><input id="sliceSlider" type="range" min="0" max="10" value="0" step="1" /><div class="range-ends"><span id="sliceMin">—</span><span id="sliceMax">—</span></div></div>
-        <div class="plots" id="sliceSeparate"><div class="plot-panel"><div class="plot-head"><h3>Regime 1</h3><span id="sliceCount1">—</span></div><canvas id="slice1" aria-label="Regime 1 normalized gap curve"></canvas><p id="sliceBands1" class="band-description"></p></div>
-          <div class="plot-panel"><div class="plot-head"><h3>Regime 2</h3><span id="sliceCount2">—</span></div><canvas id="slice2" aria-label="Regime 2 normalized gap curve"></canvas><p id="sliceBands2" class="band-description"></p></div></div>
+        <div class="plots" id="sliceSeparate"><div class="plot-panel"><div class="plot-head"><h3>Regime 1</h3><span id="sliceCount1">—</span></div><canvas id="slice1" aria-label="Regime 1 normalized gap curve"></canvas><div class="region-viewport" role="group" aria-label="Regime 1 surplus range">
+            <label for="sliceViewXone">View x ≤ <input id="sliceViewXone" data-range-key="one" type="number" min="0" step="any" placeholder="Auto" aria-describedby="sliceViewXoneInfo" /></label>
+            <button type="button" class="small-btn" data-range-auto="one">Auto</button>
+            <button type="button" class="small-btn" data-range-full="one">Full domain</button>
+            <span id="sliceViewXoneInfo" class="region-viewport-info" role="status">—</span>
+          </div><p id="sliceBands1" class="band-description"></p></div>
+          <div class="plot-panel"><div class="plot-head"><h3>Regime 2</h3><span id="sliceCount2">—</span></div><canvas id="slice2" aria-label="Regime 2 normalized gap curve"></canvas><div class="region-viewport" role="group" aria-label="Regime 2 surplus range">
+            <label for="sliceViewXtwo">View x ≤ <input id="sliceViewXtwo" data-range-key="two" type="number" min="0" step="any" placeholder="Auto" aria-describedby="sliceViewXtwoInfo" /></label>
+            <button type="button" class="small-btn" data-range-auto="two">Auto</button>
+            <button type="button" class="small-btn" data-range-full="two">Full domain</button>
+            <span id="sliceViewXtwoInfo" class="region-viewport-info" role="status">—</span>
+          </div><p id="sliceBands2" class="band-description"></p></div></div>
         <div class="plot-panel" id="sliceOverlayPanel" hidden>
           <div class="plot-head"><h3>Regime 1 + Regime 2</h3><span>Shared surplus and gap scales</span></div>
-          <canvas id="sliceOverlay" aria-label="Overlapping normalized gap curves for both regimes" role="img"></canvas>
+          <canvas id="sliceOverlay" aria-label="Overlapping normalized gap curves for both regimes" role="img"></canvas><div class="region-viewport" role="group" aria-label="Combined surplus range">
+            <label for="sliceViewXcombined">View x ≤ <input id="sliceViewXcombined" data-range-key="combined" type="number" min="0" step="any" placeholder="Auto" aria-describedby="sliceViewXcombinedInfo" /></label>
+            <button type="button" class="small-btn" data-range-auto="combined">Auto</button>
+            <button type="button" class="small-btn" data-range-full="combined">Full domain</button>
+            <span id="sliceViewXcombinedInfo" class="region-viewport-info" role="status">—</span>
+          </div>
           <div class="legend overlay-legend"><span><i class="curve-key regime-one"></i>Regime 1</span><span><i class="curve-key regime-two"></i>Regime 2 · 40% transparent</span></div>
           <p id="sliceOverlayBands1" class="band-description"></p><p id="sliceOverlayBands2" class="band-description"></p>
         </div>

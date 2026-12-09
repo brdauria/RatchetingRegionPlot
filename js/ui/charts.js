@@ -2,6 +2,7 @@ import {model} from './state.js';
 import {$,format} from './utils.js';
 import {gapAt,curvatureSlice} from '../math/solution-data.js';
 import {valueGrid,visibleValueMax,contourLevels,contourPaths} from '../math/value-contours.js';
+import {regionViewports} from './region-viewport.js';
 
 // At 50% opacity opposite classifications would have the same mixed color.
 // 60% preserves distinct colors for the two ways the regimes can disagree.
@@ -52,15 +53,31 @@ function axes(fig,xmax,ymin,ymax,xTitle,yTitle,{xmin=0,formatX=x=>format(x,1),fo
   ctx.textAlign='center';ctx.fillText(xTitle,(left+right)/2,fig.H-5);
   ctx.save();ctx.translate(11,(top+bottom)/2);ctx.rotate(-Math.PI/2);ctx.fillText(yTitle,0,0);ctx.restore();
 }
-function viewMaxX(){if(!model.solution)return 1;const v=$('viewX').value;return v==='full'?model.solution.xmax:Math.min(model.solution.xmax,Number(v));}
-function drawRegion(id,regime){
-  const fig=setupCanvas(id);
-  const vMax=viewMaxX();
-  axes(fig,vMax,model.solution.params.cmin,model.solution.params.cmax,'surplus  x','rate  c');
-  paintRegion(fig,regime);drawPinnedRegion(fig,regime);drawValueContours(fig,[regime]);
+function currentViewports(){
+  const keys=['one','two','combined'];
+  const settings=Object.fromEntries(keys.map(key=>[key,$('viewX'+key).value]));
+  const views=regionViewports(model.solution,settings);
+  for(const key of keys){
+    const {max,message}=views[key];
+    for(const prefix of ['viewX','sliceViewX']){
+      const info=$(prefix+key+'Info');
+      if(info)info.textContent=`Showing 0 to ${format(max,6)}${settings[key]===''?' (Auto)':''}. ${message}`.trim();
+    }
+  }
+  return views;
 }
-function paintRegion(fig,regime){
-  const {ctx,left,right,top,bottom}=fig,vMax=viewMaxX();
+function viewMaxX(regime,views=currentViewports()){
+  return views[regime===1?'one':regime===2?'two':'combined'].max;
+}
+function drawRegion(id,regime){
+  if(!model.solution)return;
+  const fig=setupCanvas(id),views=currentViewports();
+  const vMax=viewMaxX(regime,views);
+  axes(fig,vMax,model.solution.params.cmin,model.solution.params.cmax,'surplus  x','rate  c');
+  paintRegion(fig,regime,vMax);drawPinnedRegion(fig,regime,vMax);drawValueContours(fig,[regime],views);
+}
+function paintRegion(fig,regime,vMax){
+  const {ctx,left,right,top,bottom}=fig;
   const stepX=(right-left)*model.solution.dx/vMax,stepY=(bottom-top)/model.solution.nC;
   ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
   ctx.fillStyle='#e69a4a';ctx.fillRect(left,top,right-left,bottom-top);
@@ -79,8 +96,8 @@ function paintRegion(fig,regime){
   }
   ctx.restore();
 }
-function drawPinnedRegion(fig,regime){
-  const {ctx,left,right,top,bottom}=fig,vMax=viewMaxX(),stepY=(bottom-top)/model.solution.nC;
+function drawPinnedRegion(fig,regime,vMax){
+  const {ctx,left,right,top,bottom}=fig,stepY=(bottom-top)/model.solution.nC;
   ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
   // Boundaries from the pinned solution.
   if(model.pinned && $('showReference').checked) {
@@ -98,29 +115,29 @@ function drawPinnedRegion(fig,regime){
 }
 function drawRegionOverlay(id='mapOverlay'){
   if(!model.solution)return;
-  const fig=setupCanvas(id),canvas=$(id);
-  axes(fig,viewMaxX(),model.solution.params.cmin,model.solution.params.cmax,'surplus  x','rate  c');
-  paintRegion(fig,1);
+  const fig=setupCanvas(id),canvas=$(id),views=currentViewports(),vMax=viewMaxX(null,views);
+  axes(fig,vMax,model.solution.params.cmin,model.solution.params.cmax,'surplus  x','rate  c');
+  paintRegion(fig,1,vMax);
   // Composite the complete second map once. Applying alpha to individual
   // orange/blue rectangles would blend the top map with itself as well.
   const layer=document.createElement('canvas');
   layer.width=canvas.width;layer.height=canvas.height;
   const ctx=layer.getContext('2d');ctx.setTransform(fig.dpr,0,0,fig.dpr,0,0);
-  paintRegion({...fig,ctx},2);
+  paintRegion({...fig,ctx},2,vMax);
   fig.ctx.save();fig.ctx.globalAlpha=OVERLAY_OPACITY;
   fig.ctx.drawImage(layer,0,0,fig.W,fig.H);fig.ctx.restore();
-  drawPinnedRegion(fig,1);drawPinnedRegion(fig,2);drawValueContours(fig,[1,2]);
+  drawPinnedRegion(fig,1,vMax);drawPinnedRegion(fig,2,vMax);drawValueContours(fig,[1,2],views);
 }
 // Cache geometry for the current solution and level settings. Toggling regime
 // overlap, pinning or resizing does not require reconstructing or solving again.
 const contourCache=new WeakMap();
 const contourNumber=v=>Number(v.toPrecision(5)).toString();
-function currentContours(){
+function currentContours(views,combined){
   if(!$('showContours').checked||!model.solution)return null;
   const solution=model.solution,info=$('contourInfo');
   const fields=['contourCount','contourFirst','contourStep','contourFirst2','contourStep2'];
-  const rightIndex=Math.min(solution.nX,viewMaxX()/solution.dx);
-  const key=JSON.stringify([rightIndex,$('contourScale').value,...fields.map(id=>$(id).value)]);
+  const rightIndices=[1,2].map(regime=>Math.min(solution.nX,viewMaxX(combined?null:regime,views)/solution.dx));
+  const key=JSON.stringify([rightIndices,$('contourScale').value,...fields.map(id=>$(id).value)]);
   try{
     if($('contourCount').validity.badInput)throw Error('Enter a valid contour count.');
     let cached=contourCache.get(solution);
@@ -129,7 +146,7 @@ function currentContours(){
       // Each regime gets its own visible value range, including the fractional
       // grid cell at the viewport edge. No solver rerun is necessary.
       const states=[1,2].map(regime=>{
-        const suffix=regime===1?'':'2';
+        const suffix=regime===1?'':'2',rightIndex=rightIndices[regime-1];
         const first=$('contourFirst'+suffix),step=$('contourStep'+suffix);
         try{
           if(first.validity.badInput||step.validity.badInput)throw Error('Enter valid numeric settings.');
@@ -152,10 +169,11 @@ function currentContours(){
     return cached;
   }catch(error){info.textContent=error.message;return null;}
 }
-function drawValueContours(fig,regimes){
-  const data=currentContours();if(!data)return;
+function drawValueContours(fig,regimes,views){
+  const combined=regimes.length>1;
+  const data=currentContours(views,combined);if(!data)return;
   const {ctx,left,right,top,bottom}=fig,solution=model.solution;
-  const xScale=(right-left)*solution.dx/viewMaxX(),yScale=(bottom-top)/solution.nC;
+  const xScale=(right-left)*solution.dx/viewMaxX(combined?null:regimes[0],views),yScale=(bottom-top)/solution.nC;
   const placed=[],labelGroups=[];
   ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
   ctx.lineJoin='round';ctx.lineCap='round';
@@ -198,7 +216,7 @@ function drawValueContours(fig,regimes){
 function drawSlice(id,regime){
   if(!model.solution)return;
   const fig=setupCanvas(id,320);const {ctx,left,right,top,bottom}=fig;
-  const row=model.solution.levels[Number($('sliceSlider').value)],vMax=viewMaxX();
+  const row=model.solution.levels[Number($('sliceSlider').value)],vMax=viewMaxX(regime);
   const last=Math.min(model.solution.nX,Math.ceil(vMax/model.solution.dx));
   let max=0;
   for(let j=0;j<=last;j++)max=Math.max(max,gapAt(row,regime,j));
@@ -221,7 +239,7 @@ function drawSlice(id,regime){
 function drawSliceOverlay(){
   if(!model.solution)return;
   const fig=setupCanvas('sliceOverlay',320),{ctx,left,right,top,bottom}=fig;
-  const row=model.solution.levels[Number($('sliceSlider').value)],vMax=viewMaxX();
+  const row=model.solution.levels[Number($('sliceSlider').value)],vMax=viewMaxX(null);
   const last=Math.min(model.solution.nX,Math.ceil(vMax/model.solution.dx));
   let max=0;
   for(const regime of [1,2])for(let j=0;j<=last;j++)max=Math.max(max,gapAt(row,regime,j));
@@ -424,4 +442,4 @@ function drawSweep(){if(!model.sweepResult)return;
   for(let i=0;i<4;i++){ctx.fillStyle=colors[i];ctx.fillRect(left+1+i*23,top+1,17,4);}
 }
 
-export {drawAll,drawSlice,drawRateSlices,drawRegion,drawRegionOverlay,drawSweep,drawCurvature};
+export {currentViewports,currentContours,drawAll,drawSlice,drawRateSlices,drawRegion,drawRegionOverlay,drawSweep,drawCurvature};

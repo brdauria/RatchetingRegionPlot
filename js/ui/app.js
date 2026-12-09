@@ -8,9 +8,14 @@ import {loadConfig} from './config.js';
 import {setupPresets} from './presets.js';
 import {createDraftStorage} from './persistence.js';
 import {drawAll,drawSweep} from './charts.js';
-import {saveBlob,downloadCSV,exportImages} from './exports.js';
+import {saveBlob,downloadCSV,exportImages,exportPDF} from './exports.js';
 
 'use strict';
+const rangeKeys=['one','two','combined'];
+const rangeId=(key,prefix='viewX')=>prefix+key;
+function setRange(key,value){
+  for(const prefix of ['viewX','sliceViewX'])$(rangeId(key,prefix)).value=value;
+}
 let names=[];
 let appConfig=null;
 let worker=null,jobId=0,activeTab='regions';
@@ -25,7 +30,7 @@ function persistNow() {
   if(!draftStore)return;
   const parameters=Object.fromEntries(names.map(name=>[name,$(name).value]));
   const sweep=Object.fromEntries(['sweepLo','sweepHi','sweepN','sweepRegime'].map(name=>[name,$(name).value]));
-  draftStore.save({version:1,parameters,sweep,autoUpdate:autoEnabled(),viewX:$('viewX').value,
+  draftStore.save({version:1,parameters,sweep,autoUpdate:autoEnabled(),regionRanges:Object.fromEntries(rangeKeys.map(key=>[key,$(rangeId(key)).value])),
     curvatureRange:{from:$('curvatureFromX').value,to:$('curvatureToX').value},overlapRegimes:$('overlapRegimes').checked,
     contours:{enabled:$('showContours').checked,scale:$('contourScale').value,count:$('contourCount').value,first:$('contourFirst').value,step:$('contourStep').value,first2:$('contourFirst2').value,step2:$('contourStep2').value}});
 }
@@ -199,7 +204,6 @@ async function init(){
     autoDebounce=createDebouncedAction(()=>runOnWorker('solve',{}, {auto:true}),autoSettings.debounceMs);
     $('autoUpdate').checked=autoSettings.enabled;
     $('autoDelayLabel').textContent=`${autoSettings.debounceMs/1000} s`;
-    if(appConfig.view?.maxX) $('viewX').value=String(appConfig.view.maxX);
     // Recover even partially edited inputs; saving happens on every keystroke.
     draftStore=createDraftStorage(appConfig.computation.persistence);
     const draft=draftStore.load();
@@ -214,8 +218,8 @@ async function init(){
       if(['linear','log'].includes(draft.contours?.scale))$('contourScale').value=draft.contours.scale;
       for(const [key,id] of [['count','contourCount'],['first','contourFirst'],['step','contourStep'],['first2','contourFirst2'],['step2','contourStep2']])
         if(typeof draft.contours?.[key]==='string')$(id).value=draft.contours[key];
-      if(typeof draft.viewX==='string' && [...$('viewX').options].some(o=>o.value===draft.viewX))
-        $('viewX').value=draft.viewX;
+      // The obsolete shared range (often 30) must not override the new automatic ranges.
+      for(const key of rangeKeys)if(typeof draft.regionRanges?.[key]==='string')setRange(key,draft.regionRanges[key]);
       if(typeof draft.curvatureRange?.from==='string')$('curvatureFromX').value=draft.curvatureRange.from;
       if(typeof draft.curvatureRange?.to==='string')$('curvatureToX').value=draft.curvatureRange.to;
       else if(Number(draft.curvatureViewX)>0)$('curvatureToX').value=draft.curvatureViewX;
@@ -256,7 +260,18 @@ async function init(){
   $('pinBtn').addEventListener('click',()=>{if(model.solution){model.pinned=model.solution;$('showReference').checked=true;drawAll();renderStatus('Current solution pinned.','success');}});
   $('showReference').addEventListener('change',drawAll);
   $('overlapRegimes').addEventListener('change',()=>{persistNow();drawAll();});
-  $('viewX').addEventListener('change',()=>{persistNow();drawAll();});
+  for(const field of document.querySelectorAll('[data-range-key]')){
+    field.addEventListener('change',()=>{
+      setRange(field.dataset.rangeKey,field.value);persistNow();drawAll();
+    });
+  }
+  for(const button of document.querySelectorAll('[data-range-auto]'))button.addEventListener('click',()=>{
+    setRange(button.dataset.rangeAuto,'');persistNow();drawAll();
+  });
+  for(const button of document.querySelectorAll('[data-range-full]'))button.addEventListener('click',()=>{
+    const max=model.solution?.xmax??Number($('xmax').value);
+    if(Number.isFinite(max)&&max>0){setRange(button.dataset.rangeFull,String(max));persistNow();drawAll();}
+  });
   for(const id of ['showContours','contourScale','contourCount','contourFirst','contourStep','contourFirst2','contourStep2'])
     $(id).addEventListener('change',()=>{persistNow();drawAll();});
   for(const field of ['curvatureFromX','curvatureToX'])
@@ -266,6 +281,7 @@ async function init(){
     persistNow();drawAll();
   });
   $('downloadImage').addEventListener('click',exportImages);
+  $('downloadPDF').addEventListener('click',exportPDF);
   $('downloadBands').addEventListener('click',()=>downloadCSV('bands'));
   $('downloadGrid').addEventListener('click',()=>downloadCSV('grid'));
   $('sweepCSV').addEventListener('click',()=>{if(!model.sweepResult)return;const out=['q21,rate,regime1_bands,regime2_bands'];for(const row of model.sweepResult.rows)for(let k=0;k<row.c.length;k++)out.push(`${row.q2},${row.c[k]},${row.counts1[k]},${row.counts2[k]}`);saveBlob(out.join('\n'),'text/csv','ratcheting_q21_sweep.csv');});
