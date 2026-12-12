@@ -86,6 +86,23 @@
       "xmax": 5
     },
     {
+      "name": "Four regions",
+      "description": "Regime 1 continues in four separate regions; two are thin slivers at x between 0.0092 and 0.0106, c below 0.06 — zoom in there",
+      "sigma1": 0.0160115,
+      "sigma2": 0.281021,
+      "r1": 30.0168,
+      "r2": 0.104593,
+      "mu1": 0.186383,
+      "mu2": 0.323107,
+      "q1": 0.999338,
+      "q2": 0.000662,
+      "cmin": 0,
+      "cmax": 1,
+      "dc": 0.001,
+      "dx": 0.0001,
+      "xmax": 5
+    },
+    {
       "name": "Nora counterexample",
       "description": "Paper counterexample with S = {2.08, 2.88}",
       "sigma1": 2.5,
