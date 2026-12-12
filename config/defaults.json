@@ -53,7 +53,7 @@
     },
     {
       "name": "Brown island",
-      "description": "preset-description",
+      "description": "An action region with island shape",
       "sigma1": 0.015,
       "sigma2": 0.38,
       "r1": 18,
