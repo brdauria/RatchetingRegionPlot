@@ -42,7 +42,7 @@
       "r1": 0.04,
       "r2": 0.04,
       "mu1": 11,
-      "mu2": 38,
+      "mu2": 80,
       "q1": 0.3,
       "q2": 0.023,
       "cmin": 0,
@@ -50,6 +50,23 @@
       "dc": 0.05,
       "dx": 0.2,
       "xmax": 10
+    },
+    {
+      "name": "Three regions",
+      "description": "Regime 1 continues in three separate regions; two of them lie at x < 0.04, so zoom in near ruin",
+      "sigma1": 0.015,
+      "sigma2": 0.38,
+      "r1": 18,
+      "r2": 0.16,
+      "mu1": 0.3,
+      "mu2": 0.5,
+      "q1": 1,
+      "q2": 0,
+      "cmin": 0,
+      "cmax": 1,
+      "dc": 0.01,
+      "dx": 0.001,
+      "xmax": 5
     },
     {
       "name": "Identical drifts",
