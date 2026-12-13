@@ -155,7 +155,7 @@
       "maxGridCells": 40000000,
       "maxSweepWork": 10000000,
       "maxSweepSamples": 31
-    }
+    },
     "persistence": {
       "enabled": true,
       "storage": "session"
