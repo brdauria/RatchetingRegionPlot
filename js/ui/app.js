@@ -8,7 +8,7 @@ import {loadConfig} from './config.js';
 import {setupPresets} from './presets.js';
 import {createDraftStorage} from './persistence.js';
 import {drawAll,drawSweep} from './charts.js';
-import {saveBlob,downloadCSV,exportImages,exportPDF} from './exports.js';
+import {saveBlob,downloadCSV,exportImages,exportPDF,exportTikz,exportDAT} from './exports.js';
 
 'use strict';
 const rangeKeys=['one','two','combined'];
@@ -282,6 +282,8 @@ async function init(){
   });
   $('downloadImage').addEventListener('click',exportImages);
   $('downloadPDF').addEventListener('click',exportPDF);
+  $('downloadTikz').addEventListener('click',exportTikz);
+  $('downloadDAT').addEventListener('click',exportDAT);
   $('downloadBands').addEventListener('click',()=>downloadCSV('bands'));
   $('downloadGrid').addEventListener('click',()=>downloadCSV('grid'));
   $('sweepCSV').addEventListener('click',()=>{if(!model.sweepResult)return;const out=['q21,rate,regime1_bands,regime2_bands'];for(const row of model.sweepResult.rows)for(let k=0;k<row.c.length;k++)out.push(`${row.q2},${row.c[k]},${row.counts1[k]},${row.counts2[k]}`);saveBlob(out.join('\n'),'text/csv','ratcheting_q21_sweep.csv');});

@@ -1,4 +1,5 @@
 import {model} from './state.js';
+import {regionsTikz,regionsDAT} from './tikz-export.js';
 import {$,format} from './utils.js';
 import {currentViewports,currentContours,overlapEnabled} from './charts.js';
 import {publicationScene,renderPublicationCanvas,publicationPDF,publicationPNG} from './publication.js';
@@ -34,4 +35,17 @@ function exportPDF(){
   saveBlob(publicationPDF(publication.scene),'application/pdf',publication.name+'.pdf');
 }
 
-export {saveBlob,downloadCSV,exportImages,exportPDF};
+function exportTikz(){
+  if(!model.solution)return;
+  const views=currentViewports(),combined=overlapEnabled();
+  const contours=currentContours(views,combined);
+  const pinned=$('showReference').checked?model.pinned:null;
+  saveBlob(regionsTikz(model.solution,views,{combined,contours,pinned}),'text/plain;charset=utf-8','ratcheting-regions.tex');
+}
+function exportDAT(){
+  if(!model.solution)return;
+  const views=currentViewports(),combined=overlapEnabled();
+  saveBlob(regionsDAT(model.solution,views,combined),'text/plain;charset=utf-8','ratcheting-regions.dat');
+}
+
+export {saveBlob,downloadCSV,exportImages,exportPDF,exportTikz,exportDAT};
