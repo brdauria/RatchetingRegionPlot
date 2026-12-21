@@ -181,6 +181,12 @@
             <div id="curvatureSamples2" class="curvature-samples"></div>
           </div>
         </div>
+        <div class="actions">
+          <label for="curvatureExportRegime">Export <select id="curvatureExportRegime"><option value="both">Both regimes</option><option value="1">Regime 1</option><option value="2">Regime 2</option></select></label>
+          <button type="button" class="small-btn" id="downloadCurvatureTikz">Export LaTeX / TikZ (B/W)</button>
+          <button type="button" class="small-btn" id="downloadCurvatureDAT">Export curvature data (.dat)</button>
+        </div>
+        <p class="hint">Exports use the selected dividend rate and visible surplus interval. The TikZ figure is self-contained.</p>
       </section>
       <section id="tab-sweep" class="tab-panel">
         <div class="section-row"><div><h2>Transition-rate sweep</h2><p>Continuation bands at each \(q_{21}\) and dividend rate \(c\).</p></div></div>

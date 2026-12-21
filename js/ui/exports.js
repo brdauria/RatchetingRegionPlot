@@ -1,7 +1,8 @@
 import {model} from './state.js';
 import {regionsTikz,regionsDAT} from './tikz-export.js';
+import {curvatureTikz,curvatureDAT} from './curvature-export.js';
 import {$,format} from './utils.js';
-import {currentViewports,currentContours,overlapEnabled} from './charts.js';
+import {currentCurvature,currentViewports,currentContours,overlapEnabled} from './charts.js';
 import {publicationScene,renderPublicationCanvas,publicationPDF,publicationPNG} from './publication.js';
 import {gapAt,continuesAt} from '../math/solution-data.js';
 
@@ -48,4 +49,15 @@ function exportDAT(){
   saveBlob(regionsDAT(model.solution,views,combined),'text/plain;charset=utf-8','ratcheting-regions.dat');
 }
 
-export {saveBlob,downloadCSV,exportImages,exportPDF,exportTikz,exportDAT};
+function exportCurvature(format){
+  const snapshot=currentCurvature();if(!snapshot)return;
+  const selected=$('curvatureExportRegime').value;
+  const regimes=selected==='both'?[1,2]:[Number(selected)];
+  const name='ratcheting-curvature'+(selected==='both'?'':'-regime'+selected);
+  const content=format==='tex'?curvatureTikz(snapshot,regimes):curvatureDAT(snapshot,regimes);
+  saveBlob(content,'text/plain;charset=utf-8',name+'.'+format);
+}
+function exportCurvatureTikz(){exportCurvature('tex');}
+function exportCurvatureDAT(){exportCurvature('dat');}
+
+export {saveBlob,downloadCSV,exportImages,exportPDF,exportTikz,exportDAT,exportCurvatureTikz,exportCurvatureDAT};

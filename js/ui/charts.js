@@ -3,6 +3,7 @@ import {$,format} from './utils.js';
 import {gapAt,curvatureSlice} from '../math/solution-data.js';
 import {valueGrid,visibleValueMax,contourLevels,contourPaths} from '../math/value-contours.js';
 import {regionViewports} from './region-viewport.js';
+import {curvatureIndices,boundarySample} from './curvature-export.js';
 
 // At 50% opacity opposite classifications would have the same mixed color.
 // 60% preserves distinct colors for the two ways the regimes can disagree.
@@ -285,17 +286,6 @@ function readCurvatureViewport(solution){
   error.textContent=`Choose a range between 0 and ${solution.xmax}, with From x below To x.`;
   return curvatureViewport.get(solution)??{xmin:0,xmax:solution.xmax};
 }
-function boundarySample(values,dx,boundaries,index,direction,view){
-  const boundary=boundaries[index];
-  const neighbor=boundaries[index+direction]??(direction<0?-Infinity:Infinity);
-  const start=direction<0?Math.ceil(boundary/dx)-1:Math.floor(boundary/dx)+1;
-  for(let j=start;j>=0&&j<values.length;j+=direction){
-    const x=j*dx;
-    if(x<view.xmin||x>view.xmax||direction*(x-neighbor)>=0||Math.abs(x-boundary)>3.01*dx)break;
-    if(direction*(x-boundary)>0&&Number.isFinite(values[j]))return {x,value:values[j]};
-  }
-  return null;
-}
 function showBoundarySamples(regime,values,dx,boundaries,currentBoundaries,view){
   const container=$('curvatureSamples'+regime);
   container.replaceChildren();
@@ -332,9 +322,7 @@ function drawCurvatureCurve(regime,values,boundaries,currentBoundaries,view,atCa
   const fig=setupCanvas('curvature'+regime,320);
   fig.left=66;
   const {ctx,left,right,top,bottom}=fig,dx=model.solution.dx,{xmin,xmax}=view;
-  const span=xmax-xmin,tolerance=8*Number.EPSILON*Math.max(1,xmax);
-  const first=Math.max(0,Math.ceil((xmin-tolerance)/dx));
-  const last=Math.min(values.length-1,Math.floor((xmax+tolerance)/dx));
+  const span=xmax-xmin,{first,last}=curvatureIndices(values,dx,view);
   let ymin=Infinity,ymax=-Infinity;
   for(let j=first;j<=last;j++)if(Number.isFinite(values[j])){
     ymin=Math.min(ymin,values[j]);ymax=Math.max(ymax,values[j]);
@@ -386,17 +374,21 @@ function drawCurvatureCurve(regime,values,boundaries,currentBoundaries,view,atCa
     count===0?'No boundary in view':count===1?'1 boundary in view':count+' boundaries in view';
   showBoundarySamples(regime,values,dx,boundaries,currentBoundaries,view);
 }
-function drawCurvature(){
+function currentCurvature(){
   const solution=model.solution;
-  if(!solution)return;
-  const k=Number($('curvatureSlider').value),atCap=k===solution.nC;
+  if(!solution)return null;
+  const k=Number($('curvatureSlider').value);
   let cached=curvatureCache.get(solution);
   if(cached?.level!==k){
     cached={level:k,data:curvatureSlice(solution,k)};
     curvatureCache.set(solution,cached);
   }
-  const curvatureData=cached.data;
-  const view=readCurvatureViewport(solution);
+  return {solution,k,data:cached.data,view:readCurvatureViewport(solution)};
+}
+function drawCurvature(){
+  const snapshot=currentCurvature();
+  if(!snapshot)return;
+  const {solution,k,data:curvatureData,view}=snapshot,atCap=k===solution.nC;
   $('curvatureLabel').textContent=format(atCap?solution.params.cmax:solution.levels[k].c,5);
   $('curvatureNote').textContent=atCap
     ? 'The fixed-rate solution gives this curvature analytically at the maximum dividend rate.'
@@ -442,4 +434,4 @@ function drawSweep(){if(!model.sweepResult)return;
   for(let i=0;i<4;i++){ctx.fillStyle=colors[i];ctx.fillRect(left+1+i*23,top+1,17,4);}
 }
 
-export {currentViewports,currentContours,drawAll,drawSlice,drawRateSlices,drawRegion,drawRegionOverlay,drawSweep,drawCurvature};
+export {currentCurvature,currentViewports,currentContours,drawAll,drawSlice,drawRateSlices,drawRegion,drawRegionOverlay,drawSweep,drawCurvature};
