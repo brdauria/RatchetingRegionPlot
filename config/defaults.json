@@ -28,11 +28,11 @@
       "mu2": 80,
       "q1": 0.3,
       "q2": 0.023,
-      "cmin": 0,
-      "cmax": 14,
+      "cmin": 8,
+      "cmax": 13,
       "dc": 0.025,
       "dx": 0.025,
-      "xmax": 10
+      "xmax": 140
     },
     {
       "name": "Three regions",
