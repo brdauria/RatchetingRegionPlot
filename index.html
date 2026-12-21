@@ -69,7 +69,7 @@
         <button type="button" class="tab active" data-tab="regions">Regions</button>
         <button type="button" class="tab" data-tab="slice">Rate slice</button>
         <button type="button" class="tab" data-tab="curvature">Second derivative</button>
-        <button type="button" class="tab" data-tab="sweep">Parameter sweep</button>
+        <button type="button" class="tab" data-tab="sweep" hidden>Parameter sweep</button>
         <button type="button" class="tab" data-tab="about">Method</button>
       </div>
       <div class="model-ribbon" aria-label="Surplus dynamics">
@@ -188,7 +188,7 @@
         </div>
         <p class="hint">Exports use the selected dividend rate and visible surplus interval. The TikZ figure is self-contained.</p>
       </section>
-      <section id="tab-sweep" class="tab-panel">
+      <section id="tab-sweep" class="tab-panel" hidden>
         <div class="section-row"><div><h2>Transition-rate sweep</h2><p>Continuation bands at each \(q_{21}\) and dividend rate \(c\).</p></div></div>
         <div class="sweep-controls"><label>q₂₁ from<input type="number" id="sweepLo" step="0.0001" value="0.0027" /></label><label>to<input id="sweepHi" type="number" step="0.0001" value="0.0054" /></label><label>Samples<input id="sweepN" type="number" min="3" max="31" step="1" value="13" /></label><label>Regime<select id="sweepRegime"><option value="2" selected>Regime 2</option><option value="1">Regime 1</option></select></label><button type="button" id="sweepBtn" class="primary-btn">Run sweep →</button></div>
         <div class="plot-panel"><div class="plot-head"><h3>Number of continuation bands</h3><span>0 / 1 / 2 / 3+</span></div><canvas id="sweepCanvas" aria-label="Number of bands by rate and transition parameter"></canvas><p class="hint">Band counts include runs of at least two surplus grid points.</p></div>
