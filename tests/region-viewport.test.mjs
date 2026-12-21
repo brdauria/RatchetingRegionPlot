@@ -20,12 +20,12 @@ test('automatic and explicit ranges are independent; combined uses a common rang
   assert.equal(views.two.max,automaticRegionMax(solution,2));assert.match(views.two.message,/positive/);
   assert.equal(automaticRegionMax({...solution,levels:[{segments2:[]}]},2),140);
 });
-test('Nora preset automatically reveals both free boundary and detached band',()=>{
-  const {name,description,...p}=config.presets.find(p=>p.name.startsWith('Nora email'));
+test('Detached band preset automatically reveals both free boundary and detached band',()=>{
+  const {name,description,...p}=config.presets.find(p=>p.name==='Detached band');
   const solution=solve(p,undefined,config.computation.limits,{compact:true});
   const views=regionViewports(solution);
   assert.ok(views.one.max>121 && views.one.max<=140);
   assert.ok(views.two.max>13 && views.two.max<20);
   assert.equal(solution.summary.maxBands2,2);
-  console.log('Nora preset automatic ranges:',views.one.max,views.two.max,views.combined.max);
+  console.log('Detached band preset automatic ranges:',views.one.max,views.two.max,views.combined.max);
 });

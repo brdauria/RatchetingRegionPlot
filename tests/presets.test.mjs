@@ -5,7 +5,7 @@ const config=JSON.parse(readFileSync(new URL('../config/defaults.json',import.me
 const keys=Object.keys(config.defaults);
 const entries=validatePresetList(config.presets,keys);
 assert.equal(entries.length,config.presets.length);
-for(const name of ['Two-band counterexample','Identical drifts','Two dividend rates','Unequal volatility and discount'])
+for(const name of ['Blue island','Three regions','Brown island','Brown peninsula','Four regions (C)','Two-point switching set','Detached band'])
   assert.ok(entries.some(preset=>preset.name===name),`Missing preset: ${name}`);
 assert.throws(()=>validatePresetList([...entries,{...entries[0]}],keys),/Duplicate preset/);
 assert.throws(()=>validatePresetList([{name:'Invalid'}],keys),/finite sigma/);

@@ -103,8 +103,8 @@
       "xmax": 30
     },
     {
-      "name": "Nora counterexample",
-      "description": "Paper counterexample with S = {2.08, 2.88}",
+      "name": "Two-point switching set",
+      "description": "Switching set reduced to two points, S = {2.08, 2.88}",
       "sigma1": 2.5,
       "sigma2": 2.76,
       "r1": 0.04,
@@ -120,8 +120,8 @@
       "xmax": 120
     },
     {
-      "name": "Nora email on Nov 8th, 2026",
-      "description": "Parameters from Nora email dated 8 November 2026",
+      "name": "Detached band",
+      "description": "A free boundary together with a detached band",
       "sigma1": 4,
       "sigma2": 1.5,
       "r1": 0.04,

@@ -44,8 +44,8 @@ test('PNG export records 300 dpi without duplicating resolution chunks',async()=
   const bytes=Buffer.from(await blob.arrayBuffer()),i=bytes.indexOf('pHYs');
   assert.ok(i>0);assert.equal(bytes.lastIndexOf('pHYs'),i);assert.equal(bytes.readUInt32BE(i+4),11811);assert.equal(bytes.readUInt32BE(i+8),11811);assert.equal(bytes[i+12],1);
 });
-test('Nora preset export is vector and uses the two requested axes',()=>{
-  const p=config.presets.find(p=>p.name.startsWith('Nora email'));
+test('Detached band preset export is vector and uses the two requested axes',()=>{
+  const p=config.presets.find(p=>p.name==='Detached band');
   const sol=solve(p,undefined,config.computation.limits,{compact:true}),v=regionViewports(sol,{one:'130',two:'30'});
   const scene=publicationScene(sol,v),pdf=publicationPDF(scene);assert.ok(pdf.length>10000);assert.ok(pdf.length<200000);
   assert.ok(scene.commands.some(c=>c.type==='rects'&&c.color===PUBLICATION_COLORS.continuation&&c.rects.length>340));
