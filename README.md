@@ -27,7 +27,7 @@ js/math/          Solver, worker and grid limits
 js/ui/            Interface, charts, presets and saved settings
 config/
   defaults.json   Parameters, presets and computation settings
-  mathjax.json    MathJax settings and CDN address
+  mathjax.json    MathJax settings and script path
 tests/
 package.json
 .nojekyll
@@ -77,7 +77,7 @@ Inputs are saved after each edit and restored on reload. `session` storage lasts
 
 Grid sizes are `nX = max(3, round(xmax/dx))` and `nC = max(1, round((cmax-cmin)/dc))`. The effective steps are adjusted to include the endpoints. Limits apply to `nX`, `nC`, `nX*nC`, and, for sweeps, `samples*nX*nC`. Raise the corresponding limits for finer grids, allowing for increased memory use and computation time.
 
-MathJax loads from the CDN specified in `config/mathjax.json`; equation rendering requires access to that address.
+MathJax is served from the local copy in `thirdparty/`, as set in `config/mathjax.json`; no external server is contacted.
 
 ## Numerical method
 

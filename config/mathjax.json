@@ -1,5 +1,5 @@
 {
-  "cdn": "https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js",
+  "cdn": "thirdparty/mathjax/tex-chtml.js",
   "settings": {
     "tex": {
       "inlineMath": {
@@ -25,6 +25,9 @@
         "pre",
         "code"
       ]
+    },
+    "output": {
+      "fontPath": "thirdparty/%%FONT%%-font"
     }
   }
 }

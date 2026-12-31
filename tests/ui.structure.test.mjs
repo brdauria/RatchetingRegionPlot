@@ -6,7 +6,7 @@ const js = readFileSync(new URL('js/ui/mathjax-loader.js',base),'utf8');
 const mathjax = JSON.parse(readFileSync(new URL('config/mathjax.json',base),'utf8'));
 const config = JSON.parse(readFileSync(new URL('config/defaults.json',base),'utf8'));
 assert.match(html, /js\/ui\/mathjax-loader\.js/);
-assert.match(mathjax.cdn, /mathjax@4\/tex-chtml\.js/);
+assert.match(mathjax.cdn, /^thirdparty\/mathjax\/tex-chtml\.js$/);
 assert.match(html, /\\max\\!/);
 assert.match(html, /\\mathcal C_i\^k/);
 assert.ok(config.defaults.sigma1 === 1 && config.defaults.sigma2 === 1);
